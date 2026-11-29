@@ -1,0 +1,456 @@
+{
+  "$comment": "Machine-readable Flagsmith contract for ExPilot. Same content as flagsmith-contract.md. Derived by reading source, NOT by running a live instance. Paths in `source` are relative to the Flagsmith repo root at tag v2.295.2 unless prefixed (nodejs-sdk@9.5.0 = npm package @flagsmith/nodejs 9.5.0, js-sdk@12.6.0 = npm package @flagsmith/flagsmith 12.6.0).",
+  "meta": {
+    "sourceRef": {
+      "flagsmith": "github.com/Flagsmith/flagsmith tag v2.295.2 (commit 5369ece3ff3aefbd021d2496f82a7ce0e9cd04d6, version.txt 2.295.2; v2.295.2 is the newest tag as of 2026-11-26)",
+      "flagsmithCli": "github.com/Flagsmith/flagsmith-cli tag v2.0.0 (cloned HEAD 463b611c). Go binary. Has NO experimentation commands.",
+      "nodejsSdk": "@flagsmith/nodejs 9.5.0 (npm latest; tarball read)",
+      "jsSdk": "@flagsmith/flagsmith 12.6.0 (npm latest; tarball read). NOTE: npm package `flagsmith` is a different legacy package at 10.0.0 with no experimentation API.",
+      "pythonSdk": "flagsmith (PyPI) 6.3.0 and 6.2.0 wheels grepped only"
+    },
+    "verifiedBy": "source reading only. No Flagsmith instance was run. No HTTP call was made against any Flagsmith server.",
+    "apiBase": "/api/v1",
+    "envPathParam": "{env} is the environment CLIENT-SIDE api key (Environment.api_key), NOT the server-side key (prefix `ser.`). Source: experimentation/permissions.py:15-18, environments/views.py:323-330.",
+    "dateFormat": "DRF ISO-8601 UTC strings"
+  },
+  "auth": {
+    "admin": {
+      "header": "Authorization: Api-Key <organisation master API key>",
+      "alsoAccepted": ["Authorization: Token <user token>", "JWT cookie", "OAuth2 bearer"],
+      "source": ["api/app/settings/common.py:364-372", "api/api_keys/authentication.py:12-23", "docs/docs/integrating-with-flagsmith/mcp-server.mdx:50-60"],
+      "experimentationGate": "Every experimentation admin endpoint uses permission_classes [IsAuthenticated, ExperimentationPermission]. ExperimentationPermission returns False (HTTP 403) when settings.EXPERIMENTATION_ENABLED is false, when the environment key does not exist, or when the caller is not environment admin. A master API key must be an admin key of the same organisation (or project/environment admin).",
+      "gateSource": ["api/experimentation/permissions.py:9-23", "api/permissions/permission_service.py:72-79"]
+    },
+    "sdk": {
+      "header": "X-Environment-Key: <client-side OR server-side (ser.*) environment key>",
+      "source": ["api/environments/authentication.py:24-41", "api/experimentation/views.py:853-857"],
+      "failureStatus": "Authentication failure from EnvironmentKeyAuthentication has no authenticate_header so DRF should answer 403 (derived, unverified at runtime). The SDK treats 401 and 403 identically (nodejs-sdk@9.5.0 build/esm/sdk/events.js:26,353-356)."
+    }
+  },
+  "constants": {
+    "resultsRefreshCooldownSeconds": 300,
+    "exposuresRefreshCooldownSeconds": 300,
+    "refreshCooldownSource": "api/experimentation/constants.py:11-12 (timedelta(minutes=5)), enforced at api/experimentation/views.py:622-643",
+    "cooldownAnchor": "refresh_requested_at of the stored computation row (set at request time, not at completion). Independent per experiment and independent between results and exposures.",
+    "cooldownResponse": {"status": 429, "headers": {"Retry-After": "integer seconds (ceil) - DRF default exception handler behaviour, library not repo code; the repo has no custom EXCEPTION_HANDLER"}, "body": {"detail": "A refresh was requested recently. Try again later."}},
+    "minIdentitiesPerArmForInference": 50,
+    "minConversionsPerArmForInference": 5,
+    "minConversionsAppliesTo": "occurrence metrics only (api/experimentation/services.py:499-503)",
+    "srmMinTotalIdentities": 100,
+    "controlVariantKey": "control",
+    "exposureEventName": "$flag_exposure",
+    "warehouseConnectionsPerEnvironment": 1,
+    "audienceMaxSegments": 1,
+    "sdkEventLimits": {
+      "maxEventAgeDays": 10,
+      "maxFutureSkewHours": 24,
+      "minTimestampMs": 1577836800000,
+      "maxEventNameChars": 256,
+      "maxValueBytes": 131072,
+      "maxTraitsBytes": 32768,
+      "maxMetadataBytes": 8192,
+      "maxBodyBytes": 2097152,
+      "reservedPrefix": "$ (only $flag_exposure allowed)"
+    },
+    "adminThrottles": {"warehouse_connection_write": "10/min", "warehouse_connection_read": "60/min", "source": "api/app/settings/common.py:394-395"},
+    "source": "api/experimentation/constants.py"
+  },
+  "enums": {
+    "ExperimentStatus": {"values": ["created", "running", "paused", "completed"], "note": "lowercase. Initial status is `created` (not DRAFT; the MCP description text saying DRAFT is stale).", "source": "api/experimentation/models.py:136-140"},
+    "validTransitions": {"created": ["running"], "running": ["paused", "completed"], "paused": ["running", "completed"], "completed": []},
+    "validTransitionsSource": "api/experimentation/models.py:154-159",
+    "RolloutDecision": {"values": ["control", "variant", "disable"], "source": "api/experimentation/models.py:143-146"},
+    "MetricAggregation": {"values": ["count", "sum", "mean", "occurrence"], "source": "api/experimentation/models.py:290-294"},
+    "MetricDirection": {"values": ["up", "down", "informational"], "meaning": "inherent polarity of the metric. `down` flips chance_to_win (lower_is_better).", "source": "api/experimentation/models.py:297-302"},
+    "ExpectedDirection": {"values": ["increase", "decrease", "not_increase", "not_decrease"], "meaning": "per-experiment attachment label. Stored and returned. NOT used in any statistic and not rendered by the dashboard.", "source": "api/experimentation/models.py:305-311"},
+    "WarehouseType": {"values": ["flagsmith", "snowflake", "clickhouse", "databricks", "postgres"], "source": "api/experimentation/models.py:30-35"},
+    "WarehouseConnectionStatus": {"values": ["created", "pending_connection", "connected", "errored"], "source": "api/experimentation/models.py:38-42"},
+    "FeatureValueType (experiment_rollout / future API / complete)": {"values": ["integer", "string", "boolean"], "source": "api/features/feature_states/serializers.py:4-8"},
+    "MultivariateOption.type (mv-options endpoint)": {"values": ["unicode", "int", "bool"], "note": "DIFFERENT vocabulary from FeatureValueType.", "source": "api/core/constants.py:3-5"},
+    "AudienceMatch": {"values": ["any", "all"], "source": "api/experimentation/models.py:149-152"}
+  },
+  "endpoints": [
+    {
+      "id": "warehouse.list", "name": "List warehouse connections", "method": "GET", "path": "/api/v1/environments/{env}/warehouse-connections/",
+      "auth": "admin", "query": {"exclude_event_stats": "true|false (optional)"},
+      "responseShape": "JSON array (NOT paginated): [ WarehouseConnection ]",
+      "WarehouseConnection": {"id": "int", "warehouse_type": "WarehouseType", "status": "WarehouseConnectionStatus", "status_detail": "string|null", "name": "string", "config": "object|null", "created_at": "iso", "total_events_received": "int|null", "unique_events_count": "int|null", "last_event_received_at": "iso|null", "credentials": "WRITE-ONLY, never returned"},
+      "statuses": {"200": "array", "403": "experimentation disabled / not env admin"},
+      "source": ["api/experimentation/views.py:101-187", "api/experimentation/serializers.py:57-161"], "verified": true
+    },
+    {
+      "id": "warehouse.create", "name": "Create warehouse connection (one per environment)", "method": "POST", "path": "/api/v1/environments/{env}/warehouse-connections/",
+      "auth": "admin",
+      "request": {"selfHostedFlagsmithDatabase": {"warehouse_type": "postgres", "config": {"source": "flagsmith_database"}}, "note": "Config must be EXACTLY {\"source\":\"flagsmith_database\"} with no other keys and no credentials. Rejected on SaaS or when the default Django DB is not PostgreSQL.", "ownPostgres": {"warehouse_type": "postgres", "config": {"host": "str", "port": 5432, "database": "str", "schema": "flagsmith_exp", "username": "str", "sslmode": "require|disable(self-hosted only)"}, "credentials": {"password": "str"}}, "name": "optional string<=255, auto-generated if omitted"},
+      "response201": "WarehouseConnection (status becomes `connected` immediately for flagsmith_database after verify, else may be `errored` with status_detail)",
+      "statuses": {"201": "created", "400": "validation error (field-keyed errors)", "403": "gate", "409": "{\"detail\":\"This environment already has an active warehouse connection.\"}", "429": "throttle 10/min"},
+      "source": ["api/experimentation/views.py:297-313", "api/experimentation/warehouses/postgres.py:333-343", "api/experimentation/warehouses/constants.py:18", "api/experimentation/warehouse_validation.py:32-50"], "verified": true
+    },
+    {"id": "warehouse.retrieve", "method": "GET", "path": "/api/v1/environments/{env}/warehouse-connections/{connection_id}/", "auth": "admin", "response200": "WarehouseConnection", "statuses": {"200": "ok", "404": "not found"}, "source": ["api/experimentation/views.py:182-187"], "verified": true},
+    {"id": "warehouse.update", "method": "PUT|PATCH", "path": "/api/v1/environments/{env}/warehouse-connections/{connection_id}/", "auth": "admin", "request": "partial WarehouseConnection", "statuses": {"200": "ok", "400": "validation", "429": "10/min"}, "source": ["api/experimentation/views.py:151-161"], "verified": true},
+    {"id": "warehouse.delete", "method": "DELETE", "path": "/api/v1/environments/{env}/warehouse-connections/{connection_id}/", "auth": "admin", "statuses": {"204": "deleted (soft delete); stored events stay"}, "source": ["api/experimentation/views.py:163-167"], "verified": true},
+    {"id": "warehouse.test", "method": "POST", "path": "/api/v1/environments/{env}/warehouse-connections/{connection_id}/test-warehouse-connection/", "auth": "admin", "response200": "WarehouseConnection", "statuses": {"200": "ok", "400": "{\"detail\":\"Connection testing is not supported for this warehouse type.\"}"}, "source": ["api/experimentation/views.py:189-208"], "verified": true},
+    {"id": "warehouse.testConfig", "method": "POST", "path": "/api/v1/environments/{env}/warehouse-connections/test-warehouse-connection/", "auth": "admin", "request": "same body as warehouse.create", "response200": {"status": "WarehouseConnectionStatus", "status_detail": "string|null"}, "source": ["api/experimentation/views.py:210-255"], "verified": true},
+    {"id": "warehouse.events", "method": "GET", "path": "/api/v1/environments/{env}/warehouse-connections/{connection_id}/events/", "auth": "admin", "response200": {"events": ["string"], "is_truncated": "bool"}, "statuses": {"200": "ok", "400": "unsupported warehouse type", "503": "{\"detail\":\"The warehouse is currently unreachable.\"}"}, "note": "Distinct event names in the warehouse (limit 500, cached 300s). Useful for the 'metric events are tracked' preflight, but events reaching the warehouse is not proof the code tracks them.", "source": ["api/experimentation/views.py:257-295", "api/experimentation/warehouses/constants.py:1-3"], "verified": true},
+
+    {
+      "id": "metric.list", "name": "List metrics (environment-level definitions)", "method": "GET", "path": "/api/v1/environments/{env}/experiment-metrics/", "auth": "admin",
+      "query": {"q": "name search", "page": "int", "page_size": "int<=999"},
+      "response200": {"count": "int", "next": "url|null", "previous": "url|null", "results": ["Metric"]},
+      "Metric": {"id": "int", "name": "string<=255", "description": "string", "aggregation": "count|sum|mean|occurrence", "direction": "up|down|informational", "definition": {"version": 1, "event": "string (case-sensitive event name)"}, "experiments": [{"id": "int", "name": "string", "status": "ExperimentStatus"}], "created_at": "iso", "updated_at": "iso"},
+      "note": "TRAP: this path (`/experiment-metrics/`) is the environment metric catalogue. The per-experiment attachment lives under `/experiments/{id}/metrics/`.",
+      "source": ["api/experimentation/metric_urls.py:5-10", "api/environments/urls.py:209-212", "api/experimentation/views.py:774-808", "api/experimentation/serializers.py:164-201", "api/experimentation/metric_definitions.py:14-38"], "verified": true
+    },
+    {
+      "id": "metric.create", "method": "POST", "path": "/api/v1/environments/{env}/experiment-metrics/", "auth": "admin",
+      "request": {"name": "str", "description": "optional str", "aggregation": "occurrence", "direction": "up", "definition": {"version": 1, "event": "checkout_completed"}},
+      "request_notes": "aggregation defaults to `mean`, direction defaults to `up` if omitted (models.py:322-331). definition.version MUST be integer 1 and event a non-empty string, else 400 with message 'Definition must specify a supported version.' / non-empty event. Metrics are NOT idempotent by name: the API happily creates duplicates, so ExPilot must list (?q=) first.",
+      "response201": "Metric", "statuses": {"201": "created", "400": "validation"},
+      "source": ["api/experimentation/views.py:810-812", "api/experimentation/models.py:314-336"], "verified": true
+    },
+    {"id": "metric.retrieve", "method": "GET", "path": "/api/v1/environments/{env}/experiment-metrics/{id}/", "auth": "admin", "response200": "Metric", "source": ["api/experimentation/views.py:774-789"], "verified": true},
+    {"id": "metric.update", "method": "PUT|PATCH", "path": "/api/v1/environments/{env}/experiment-metrics/{id}/", "auth": "admin", "request": "partial Metric", "response200": "Metric", "source": ["api/experimentation/views.py:814-823"], "verified": true},
+    {"id": "metric.delete", "method": "DELETE", "path": "/api/v1/environments/{env}/experiment-metrics/{id}/", "auth": "admin", "statuses": {"204": "deleted", "409": "{\"detail\":\"Cannot delete a metric attached to an active experiment. Detach it or complete the experiment first.\"}"}, "source": ["api/experimentation/views.py:825-846"], "verified": true},
+
+    {
+      "id": "experiment.list", "method": "GET", "path": "/api/v1/environments/{env}/experiments/", "auth": "admin",
+      "query": {"status": "repeatable: created|running|paused|completed", "q": "name or feature name icontains", "page": "int", "page_size": "int<=999"},
+      "response200": {"count": "int", "next": "url|null", "previous": "url|null", "results": ["ExperimentList"], "status_counts": {"created": "int", "running": "int", "paused": "int", "completed": "int"}},
+      "source": ["api/experimentation/views.py:397-428", "api/experimentation/serializers.py:501-514"], "verified": true
+    },
+    {
+      "id": "experiment.create", "name": "Create experiment", "method": "POST", "path": "/api/v1/environments/{env}/experiments/", "auth": "admin",
+      "request": {
+        "feature": "int  (Feature id; MUST be a multivariate feature, i.e. already has >=1 MV option)",
+        "name": "string<=255",
+        "hypothesis": "string",
+        "metrics": [{"metric": "int Metric id (must belong to env)", "expected_direction": "increase|decrease|not_increase|not_decrease"}],
+        "experiment_rollout": {
+          "enabled": "bool (REQUIRED). false = rollout override created disabled; start/ flips it on. Flagsmith's own UI sends false then calls start/. Flagsmith's coding-agent prompt sends true.",
+          "rollout_percentage": "float 0..100 (REQUIRED) share of eligible identities enrolled",
+          "feature_state_value": {"type": "integer|string|boolean", "value": "string (REQUIRED) - the CONTROL value, i.e. the flag's current value"},
+          "multivariate_feature_state_values": [{"multivariate_feature_option": "int MV option id", "percentage_allocation": "float 0..100"}],
+          "audience": {"match": "any|all", "segment_ids": ["int (max 1)"]}
+        }
+      },
+      "request_notes": [
+        "`experiment_rollout` is REQUIRED on create (api/experimentation/serializers.py:412-415). Without it: 400 {\"experiment_rollout\":[\"This field is required.\"]}.",
+        "Variation weights are set HERE, not on the flag: percentage_allocation per variant, control = 100 - sum(variants). Weights are inside the rollout, so with rollout_percentage=20 and a 50/50 split each arm gets 10% of identities.",
+        "metrics order is preserved by bulk_create. The dashboard treats experiment.metrics[0] as the PRIMARY metric (frontend/web/components/experiments/constants.ts:71-73) but the API does not guarantee list order (ExperimentMetric has no Meta.ordering). Attach the primary metric first and re-read to confirm.",
+        "On first rollout the feature's ENVIRONMENT DEFAULT allocations of every variant are reset to 0 (control 100%) so identities outside the rollout all get control (api/experimentation/services.py:1087-1112, 1139-1140).",
+        "No guardrail/tolerance concept exists in the API. Guardrails are just additional attached metrics."
+      ],
+      "response201": "ExperimentWrite (write-only fields omitted): {id, feature(int), name, hypothesis, status:'created', created_at, updated_at, started_at:null, ended_at:null, rollout_decision:null, rollout_variant:null}",
+      "statuses": {"201": "created (status=created)", "400": "validation (non-multivariate feature: 'Experiments can only be created for multivariate flags.'; missing experiment_rollout; duplicate metric)", "409": "{\"detail\":\"An active experiment already exists for this feature.\"} (any non-completed experiment on same feature+env)", "403": "gate"},
+      "idempotency": "NOT idempotent. Look up by list (?q=<feature name>&status=created&status=running&status=paused) first.",
+      "source": ["api/experimentation/views.py:430-462", "api/experimentation/serializers.py:277-315,351-452", "api/experimentation/models.py:211-218", "frontend/web/components/experiments/CreateExperimentWizard.tsx:132-170", "docs/docs/experimentation/set-up-with-a-coding-agent.mdx (step 6)"], "verified": true
+    },
+    {
+      "id": "experiment.retrieve", "method": "GET", "path": "/api/v1/environments/{env}/experiments/{id}/", "auth": "admin",
+      "response200": {"id": "int", "feature": {"id": "int", "name": "string", "type": "MULTIVARIATE|STANDARD", "initial_value": "string|null (control value)", "multivariate_options": [{"id": "int", "uuid": "uuid", "type": "unicode|int|bool", "integer_value": "int|null", "string_value": "string|null", "boolean_value": "bool|null", "default_percentage_allocation": "float (overridden by the env default allocation)", "key": "string|null (variant label)"}]}, "name": "string", "hypothesis": "string", "status": "ExperimentStatus", "metrics": [{"id": "int (ExperimentMetric id)", "metric": "int (Metric id)", "metric_name": "string", "aggregation": "string", "direction": "up|down|informational", "expected_direction": "ExpectedDirection", "created_at": "iso"}], "experiment_rollout": {"enabled": "bool", "rollout_percentage": "float", "feature_state_value": {"type": "string", "value": "string"}, "multivariate_feature_state_values": [{"multivariate_feature_option": "int", "percentage_allocation": "float"}], "audience": {"match": "any|all", "segments": [{"id": "int", "name": "string", "is_cohort": "bool", "cohort_source_type": "string|null", "deleted": "bool"}]}} , "created_at": "iso", "updated_at": "iso", "started_at": "iso|null", "ended_at": "iso|null", "rollout_decision": "control|variant|disable|null", "rollout_variant": "int|null"},
+      "note": "experiment_rollout is null until a rollout exists. Only the retrieve action returns experiment_rollout; list/start/pause/complete/rollout responses (ExperimentList) omit it.",
+      "statuses": {"200": "ok", "404": "not found"},
+      "source": ["api/experimentation/serializers.py:455-521", "api/experimentation/services.py:1198-1254"], "verified": true
+    },
+    {
+      "id": "experiment.update", "method": "PUT|PATCH", "path": "/api/v1/environments/{env}/experiments/{id}/", "auth": "admin",
+      "request": {"name": "string", "hypothesis": "string"},
+      "request_notes": "Only name and hypothesis may change. Sending feature, metrics or experiment_rollout on an existing experiment is 400 (use rollout/ and the nested metrics endpoints). Use PATCH: a PUT would have to include `feature`, which validate() then rejects (derived, not run).",
+      "statuses": {"200": "ExperimentWrite", "400": "validation"},
+      "source": ["api/experimentation/views.py:464-475", "api/experimentation/serializers.py:403-426"], "verified": true
+    },
+    {
+      "id": "experiment.delete", "method": "DELETE", "path": "/api/v1/environments/{env}/experiments/{id}/", "auth": "admin",
+      "statuses": {"204": "soft-deleted, rollout override removed", "400": "running experiment: {\"detail\":\"Cannot delete a running experiment. Pause or complete it first.\"}"},
+      "source": ["api/experimentation/views.py:477-490", "api/experimentation/services.py:655-664"], "verified": true
+    },
+    {
+      "id": "experiment.start", "name": "Start", "method": "POST", "path": "/api/v1/environments/{env}/experiments/{id}/start/", "auth": "admin",
+      "request": "empty body", "response200": "ExperimentList (status:'running', started_at set on first start)",
+      "effects": ["created|paused -> running; started_at set only the first time", "removes superseded rollout overrides of earlier completed/deleted experiments on the same feature", "enable_experiment_rollout(): if the stored rollout override has enabled=false it is rewritten enabled=true (value preserved)"],
+      "statuses": {"200": "ok", "400": "{\"detail\":\"Unable to transition experiment status.\"} (invalid transition e.g. completed->running)", "404": "not found"},
+      "idempotency": "Starting an already running experiment is 400 (running -> running not allowed). Check status first.",
+      "source": ["api/experimentation/views.py:492-500", "api/experimentation/services.py:607-652,719-767,1257-1274"], "verified": true
+    },
+    {
+      "id": "experiment.pause", "method": "POST", "path": "/api/v1/environments/{env}/experiments/{id}/pause/", "auth": "admin",
+      "request": "empty body", "response200": "ExperimentList (status:'paused')", "statuses": {"200": "ok", "400": "invalid transition (only running -> paused)"},
+      "note": "Pausing does NOT stop traffic: pause only changes status, the rollout override is untouched and the flag keeps serving variants. BUT identities-response metadata.experiment is only emitted for experiments with status running (feature_state_metadata.py:15-20), so while paused getExperimentFlag no longer records exposures (derived from source, not run). Conversion events from already-exposed identities still arrive.",
+      "source": ["api/experimentation/views.py:502-504", "api/experimentation/models.py:154-159", "api/experimentation/feature_state_metadata.py:12-35"], "verified": true
+    },
+    {
+      "id": "experiment.complete", "name": "Complete (this IS the roll-out)", "method": "POST", "path": "/api/v1/environments/{env}/experiments/{id}/complete/", "auth": "admin",
+      "request": {"rollout_decision": "control|variant|disable (REQUIRED)", "rollout_variant": "int MV option ID. REQUIRED iff rollout_decision=variant, FORBIDDEN otherwise. Must be an option of the experiment's feature."},
+      "examples": {"ship variant": {"rollout_decision": "variant", "rollout_variant": 123}, "keep control": {"rollout_decision": "control"}, "turn flag off": {"rollout_decision": "disable"}},
+      "response200": "ExperimentList (status:'completed', ended_at, rollout_decision, rollout_variant)",
+      "effects": ["Sets experiment.ended_at, rollout_decision, rollout_variant.", "Writes the ENVIRONMENT DEFAULT feature state: decision=disable -> enabled:false; control or variant -> enabled:true with every option weight 0 except the chosen variant 100 (control => all variants 0, so everyone gets control).", "NOTE enabled:true is forced for control and variant decisions even if the flag was previously disabled.", "Deletes the rollout segment override (the segment itself is kept).", "Results freeze: is_final becomes true only after a results computation with as_of >= ended_at (i.e. a results/refresh AFTER complete)."],
+      "statuses": {"200": "ok", "400": "validation ({\"rollout_variant\":\"Required when rolling out a variant.\"} etc.) or {\"detail\":\"Unable to transition experiment status.\"} from created/completed", "404": "not found"},
+      "note2": "The caller supplies variants by numeric option id, NOT by key. ExPilot must map prereg variation key -> MV option id via experiment.feature.multivariate_options[].key.",
+      "source": ["api/experimentation/views.py:506-526", "api/experimentation/serializers.py:318-348", "api/experimentation/services.py:607-652,667-717"], "verified": true
+    },
+    {
+      "id": "experiment.rollout", "method": "PATCH", "path": "/api/v1/environments/{env}/experiments/{id}/rollout/", "auth": "admin",
+      "request": "same object as experiment_rollout in create; enabled, rollout_percentage, feature_state_value, multivariate_feature_state_values ALL required; audience optional (absent = unchanged; present = replacement; audience only changeable before the experiment serves traffic)",
+      "response200": "ExperimentList", "statuses": {"200": "ok (no-op requests succeed silently)", "400": "validation or completed experiment"},
+      "note": "Not tagged for MCP. Editing the rollout mid-experiment threatens validity (docs say so).",
+      "source": ["api/experimentation/views.py:528-550", "api/experimentation/services.py:1115-1182"], "verified": true
+    },
+    {
+      "id": "experiment.exposures", "method": "GET", "path": "/api/v1/environments/{env}/experiments/{id}/exposures/", "auth": "admin",
+      "response200": {"exposures": {"as_of": "iso|null", "last_error_at": "iso|null", "refresh_requested_at": "iso|null", "payload": {"excluded_identities": "int (quarantined)", "timeseries": {"granularity": "hour|day", "points": [{"bucket": "iso", "new_identities": {"<variantKey incl control>": "int"}}]}}, "is_final": "bool"}},
+      "note": "`exposures` is null if no refresh has ever been requested. payload is null until first compute finishes. Counts are NEW identities per bucket (first exposure), sum them for totals.",
+      "source": ["api/experimentation/views.py:552-567", "api/experimentation/dataclasses.py:51-75"], "verified": true
+    },
+    {
+      "id": "experiment.exposures.refresh", "method": "POST", "path": "/api/v1/environments/{env}/experiments/{id}/exposures/refresh/", "auth": "admin",
+      "request": "empty body", "response202": "empty body", "statuses": {"202": "queued", "400": "not started / final", "429": "cooldown 300s, Retry-After header"},
+      "source": ["api/experimentation/views.py:569-586"], "verified": true
+    },
+    {
+      "id": "experiment.results", "name": "Read results", "method": "GET", "path": "/api/v1/environments/{env}/experiments/{id}/results/", "auth": "admin",
+      "response200": {
+        "results": {
+          "as_of": "iso|null (time the last successful computation covered up to; = ended_at once final)",
+          "last_error_at": "iso|null",
+          "refresh_requested_at": "iso|null",
+          "is_final": "bool (experiment ended AND as_of >= ended_at)",
+          "payload": {
+            "srm_p_value": "float|null",
+            "metrics": [
+              {
+                "metric_id": "int (Metric id, NOT ExperimentMetric id)",
+                "variants": {"<variantKey, includes 'control'>": {"n": "int identities (quarantined excluded)", "sum": "float (occurrence: conversions; count: total events; sum: total value; mean: sum of per-identity means)", "sum_squares": "float"}},
+                "inference": {"<treatmentKey (never control)>": {"lift": "float relative e.g. 0.12", "ci_low": "float", "ci_high": "float", "chance_to_win": "float 0..1"}, "...": "or null when below the 50 identities / 5 conversions floors"},
+                "conversions_timeseries": {"granularity": "hour|day", "points": [{"bucket": "iso", "converted_identities": {"<variantKey>": "int"}}]},
+                "conversions_timeseries_note": "null for non-occurrence metrics"
+              }
+            ],
+            "exposures_timeseries": {"granularity": "hour|day", "points": [{"bucket": "iso", "new_identities": {"<variantKey>": "int"}}]}
+          }
+        },
+        "results_null": "the whole `results` is null when no refresh was ever requested"
+      },
+      "pollingProtocol": "After POST results/refresh/ (202) poll this endpoint (dashboard polls every 10s, gives up after 120s: frontend/web/components/experiments/results/resultsViewState.ts:19-22). Computation is in flight while refresh_requested_at > max(as_of, last_error_at) (dashboard also stops treating it as in flight after 10 min). Done when as_of >= the refresh request time. Failed when last_error_at > as_of: the last good payload is KEPT, last_error_at is set.",
+      "metricOrderNote": "payload.metrics order follows experiment_metrics queryset order (not guaranteed). Map by metric_id, never by index.",
+      "numbers": "No mean/rate field exists. Compute rate = sum/n for occurrence. variance (n-1) from sum and sum_squares.",
+      "source": ["api/experimentation/views.py:588-603", "api/experimentation/serializers.py:538-549", "api/experimentation/dataclasses.py:96-138", "api/experimentation/stats.py:20-50", "api/experimentation/services.py:342-374,474-509"], "verified": true
+    },
+    {
+      "id": "experiment.results.refresh", "name": "Request results recompute (async)", "method": "POST", "path": "/api/v1/environments/{env}/experiments/{id}/results/refresh/", "auth": "admin",
+      "request": "empty body (any body ignored)", "response202": "EMPTY body. It does NOT return results. The computation runs as a task (task processor or separate thread, see selfHosting.taskProcessing).",
+      "statuses": {"202": "queued", "400": "{\"detail\":\"Cannot refresh results before the experiment starts.\"} (started_at null) or {\"detail\":\"Results are final for this completed experiment.\"}", "429": "{\"detail\":\"A refresh was requested recently. Try again later.\"} + Retry-After: <int seconds>", "404": "not found"},
+      "note": "Allowed on running, paused and completed(not yet final). Because the first request creates the results row, the very first call never 429s. Window for the computation: [started_at, ended_at or now).",
+      "source": ["api/experimentation/views.py:605-643", "api/experimentation/tasks.py:72-116", "api/experimentation/constants.py:11-12"], "verified": true
+    },
+    {
+      "id": "experiment.metrics.list", "method": "GET", "path": "/api/v1/environments/{env}/experiments/{experiment_id}/metrics/", "auth": "admin", "response200": "JSON array (not paginated) of ExperimentMetric {id, metric, metric_name, aggregation, direction, expected_direction, created_at}", "source": ["api/experimentation/experiment_urls.py:11-13", "api/experimentation/views.py:680-730", "api/experimentation/serializers.py:204-252"], "verified": true
+    },
+    {
+      "id": "experiment.metrics.create", "method": "POST", "path": "/api/v1/environments/{env}/experiments/{experiment_id}/metrics/", "auth": "admin", "request": {"metric": "int Metric id", "expected_direction": "ExpectedDirection"}, "response201": "ExperimentMetric", "statuses": {"201": "ok", "400": "completed experiment / metric from other env / already attached"}, "source": ["api/experimentation/views.py:721-722", "api/experimentation/serializers.py:229-252"], "verified": true
+    },
+    {"id": "experiment.metrics.update", "method": "PUT|PATCH", "path": "/api/v1/environments/{env}/experiments/{experiment_id}/metrics/{id}/", "auth": "admin", "request": {"expected_direction": "ExpectedDirection"}, "source": ["api/experimentation/serializers.py:229-252"], "verified": true},
+    {"id": "experiment.metrics.delete", "method": "DELETE", "path": "/api/v1/environments/{env}/experiments/{experiment_id}/metrics/{id}/", "auth": "admin", "statuses": {"204": "detached", "400": "{\"detail\":\"Cannot detach metrics from a completed experiment.\"}"}, "source": ["api/experimentation/views.py:724-730"], "verified": true},
+    {
+      "id": "legacy.experiments.results", "name": "LEGACY trait-based results (do NOT use)", "method": "GET", "path": "/api/v1/environments/{env}/experiments/results/?feature=<name>", "auth": "admin",
+      "note": "Unrelated older endpoint (app_analytics) that computes conversion rates from traits `exp_{feature}_variant` / `exp_{feature}_converted`. Its path collides visually with experiments/{id}/results/. Matched first by URL order (environments/urls.py:193-196).",
+      "source": ["api/environments/urls.py:193-196", "api/app_analytics/experiments.py:1-60"], "verified": true
+    },
+
+    {
+      "id": "project.list", "method": "GET", "path": "/api/v1/projects/?organisation=<org id>", "auth": "admin", "responseShape": "array of projects (response shape NOT read)", "source": ["api/projects/views.py:93-99"], "verified": false, "unverifiedReason": "path and query confirmed in source; response JSON shape not read"
+    },
+    {
+      "id": "environment.list", "method": "GET", "path": "/api/v1/environments/?project=<project id>", "auth": "admin", "responseShape": "paginated list of environments incl. api_key (response shape NOT read)", "source": ["api/environments/views.py:112-127"], "verified": false, "unverifiedReason": "path and query confirmed in source; response JSON shape not read"
+    },
+    {
+      "id": "environment.retrieve", "method": "GET", "path": "/api/v1/environments/{env}/", "auth": "admin", "source": ["api/environments/views.py:88"], "verified": false, "unverifiedReason": "lookup_field api_key confirmed; response shape not read"
+    },
+    {
+      "id": "feature.create", "name": "Create feature", "method": "POST", "path": "/api/v1/projects/{project_id}/features/", "auth": "admin",
+      "request": {"name": "string (must match project.feature_name_regex if set)", "initial_value": "string (this is the CONTROL value; non-strings are str()'d)", "default_enabled": "bool", "description": "string", "type": "STANDARD (becomes MULTIVARIATE when first MV option is added)"},
+      "request_notes": "Do NOT pass multivariate_options here: nested option `key` is read-only on this endpoint (features/multivariate/serializers.py:30-33) so keys cannot be set and unkeyed options record no exposures. Add options via the mv-options endpoint.",
+      "response201": "Feature {id, name, type, default_enabled, initial_value, multivariate_options[], environment_feature_state, ...}",
+      "idempotency": "Not idempotent. List with ?search=<name> first (FeatureQuerySerializer.search, features/serializers.py:83). Per-project name uniqueness is enforced by an explicit SQL index in migrations 0005/0050 (features/models.py:148-151), so a duplicate create fails with a 400 (exact message not read).",
+      "source": ["api/projects/urls.py:46", "api/features/views.py:213-224", "api/features/serializers.py:201-300"], "verified": true
+    },
+    {
+      "id": "feature.mvOption.create", "name": "Add variation (multivariate option)", "method": "POST", "path": "/api/v1/projects/{project_id}/features/{feature_id}/mv-options/", "auth": "admin",
+      "request": {"feature": "integer feature id, REQUIRED in the body (live-verified v2.295.2: omitted -> 400 {\"feature\":[\"This field is required.\"]}); must equal the URL feature id", "type": "unicode|int|bool", "string_value": "for unicode", "integer_value": "for int", "boolean_value": "for bool", "key": "slug (letters/numbers/_/-), unique per feature, MUST NOT be `control` (reserved -> 400 '\"control\" is a reserved variant key.')", "default_percentage_allocation": "float 0..100  ALWAYS SEND 0"},
+      "request_notes": "default_percentage_allocation defaults to 100 and siblings' allocations must sum <=100, so a second option created without an explicit 0 fails with 'Invalid percentage allocation'. Adding the first option flips feature.type to MULTIVARIATE and creates a MultivariateFeatureStateValue (allocation = default) in every environment's default feature state. `key` is nullable but an unkeyed option is never counted in exposures/SRM.",
+      "response201": "{id, uuid, type, integer_value, string_value, boolean_value, default_percentage_allocation, key, feature}",
+      "source": ["api/projects/urls.py:119-124", "api/features/multivariate/serializers.py:63-130", "api/features/multivariate/models.py:57-73,75-90"], "verified": true
+    },
+    {"id": "feature.mvOption.list", "method": "GET", "path": "/api/v1/projects/{project_id}/features/{feature_id}/mv-options/", "auth": "admin", "response": "array/paginated of MV options", "source": ["api/features/multivariate/views.py:23-60"], "verified": false, "unverifiedReason": "pagination shape not read"},
+    {
+      "id": "future.flag.update", "name": "Set environment default / segment overrides (experimental API)", "method": "PATCH|PUT|GET", "path": "/api/__future__/environments/{env}/features/{feature_id}/", "auth": "admin",
+      "request": {"environment_default": {"enabled": "bool", "value": {"type": "integer|string|boolean", "value": "string"}, "variants": [{"id": "int MV option id", "weight": "float 0..100"}]}, "segment_overrides": [{"segment": {"id": "int"}, "enabled": "bool", "priority": "int", "value": {"type": "string", "value": "string"}, "variants": [{"id": "int", "weight": "float"}]}]},
+      "response200": {"environment_default": {"enabled": "bool", "value": "FlagValue|null", "variants": [{"id": "int", "weight": "float"}]}, "segment_overrides": ["..."]},
+      "note": "Used by flagsmith-cli. Refuses environments with change requests enabled (ChangeRequestsEnabledError). Cannot overwrite experiment-managed (system) segment overrides. The path prefix is /api/__future__/ NOT /api/v1/. ExPilot does not need it for the core loop: experiment create/complete do their own flag writes.",
+      "source": ["api/api/urls/future.py:11-20", "api/features/future/views.py:47-123", "api/features/future/types.py:1-60"], "verified": true
+    },
+
+    {
+      "id": "sdk.identities.post", "name": "SDK identify + flags (what getExperimentFlag calls in remote-eval mode)", "method": "POST", "path": "/api/v1/identities/", "auth": "sdk",
+      "request": {"identifier": "string", "traits": [{"trait_key": "string", "trait_value": "any", "transient": "bool (optional)"}], "transient": "true (optional, whole identity)"},
+      "response200": {"identifier": "string", "traits": ["..."], "flags": [{"feature": {"id": "int", "name": "string", "type": "STANDARD|MULTIVARIATE"}, "enabled": "bool", "feature_state_value": "string|int|bool|null", "variant": "string|null (MV features only; `control` when falling through to the control value; else the option key)", "metadata": "OPTIONAL {\"experiment\":{\"id\":int,\"name\":string,\"in_experiment\":bool}} present only when the feature has a RUNNING experiment and the state is not an identity override; in_experiment=true only when the winning state is the experiment's rollout segment override"}]},
+      "note": "The Node SDK records an exposure only if flag.enabled && metadata.experiment.in_experiment && variant is defined. A mock MUST emit these fields.",
+      "source": ["api/api/urls/v1.py:72", "api/features/serializers.py:559-584,640-690", "api/experimentation/feature_state_metadata.py:12-61", "nodejs-sdk@9.5.0 build/esm/sdk/index.js:229-259", "nodejs-sdk@9.5.0 build/esm/sdk/models.js:35-76,118-135"], "verified": true
+    },
+    {"id": "sdk.flags.get", "method": "GET", "path": "/api/v1/flags/", "auth": "sdk", "response200": "array of flags (no variant/metadata)", "source": ["api/api/urls/v1.py:66", "nodejs-sdk@9.5.0 build/esm/sdk/index.js:516-521"], "verified": true},
+    {
+      "id": "sdk.events.post", "name": "SDK events ingest (self-hosted Flagsmith DB mode)", "method": "POST", "path": "/api/v1/events (regex ^events/?$, trailing slash optional)", "auth": "sdk",
+      "headers": {"X-Environment-Key": "<env key>", "Content-Type": "application/json; charset=utf-8", "Flagsmith-SDK-User-Agent": "<sdk ua>"},
+      "request": {"events": [{"event": "string<=256, non-blank, `$` prefix reserved except $flag_exposure", "feature_name": "string|null (REQUIRED for $flag_exposure)", "identifier": "string|null (events with empty identifier can never join an exposure)", "timestamp": "int epoch milliseconds, > 2020-01-01, <= now+24h, >= now-10d", "value": "JSON|null (Node SDK always sends string or null; $flag_exposure value = variant key)", "traits": "object|null", "metadata": "object|null (<=8KiB)"}]},
+      "response202": {"accepted": "int", "rejected": [{"index": "int", "error": "string"}]},
+      "statuses": {"202": "at least one event accepted (partial rejects allowed)", "400": "{accepted:0, rejected:[...]} when none accepted, or {accepted:0, rejected:[], error:'events must be non-empty'} for a malformed/empty batch", "404": "{\"detail\":\"This environment does not store events in Flagsmith.\"} unless the env has a warehouse connection with config {source: flagsmith_database}", "413": "text/plain 'Failed to buffer the request body: length limit exceeded' if Content-Length > 2097152", "403/401": "bad key"},
+      "source": ["api/api/urls/v1.py:76-81", "api/experimentation/views.py:853-897", "api/experimentation/sdk_events.py:48-151", "api/experimentation/constants.py:28-43", "api/experimentation/mappers.py:8-34"], "verified": true
+    }
+  ],
+  "attribution": {
+    "exposureRule": "One exposure per (environment_key, feature_name, identifier): the earliest `$flag_exposure` event in [started_at, window_end) for that feature. variant = event.value. If an identity has MORE THAN ONE distinct value it is QUARANTINED: excluded from every variant, counted only in exposures payload.excluded_identities. NULL value counts as ''.",
+    "conversionRule": "A metric event counts for an identity only if event name == metric.definition.event AND identity exposed AND event.timestamp >= identity's first_exposure AND event.timestamp in [started_at, window_end). Joined by identifier string equality.",
+    "perIdentityValue": {"occurrence": "1 if >=1 qualifying event else 0", "count": "number of qualifying events", "sum": "sum of float(value) over qualifying events (non-numeric -> 0)", "mean": "avg of float(value) over qualifying events (NULL for identities with none)"},
+    "n": "count of non-quarantined exposed identities per variant, independent of metric",
+    "dedup": "Exposure dedup is by identity. Conversion events are NOT deduplicated for count/sum/mean (at-least-once delivery may inflate); occurrence unaffected.",
+    "source": ["api/experimentation/results_query.py:29-157"]
+  },
+  "stats": {
+    "engine": "Normal approximation (delta method) per treatment vs control. NOT Beta-Binomial, NOT a Monte Carlo posterior, NO expected loss.",
+    "formulas": {
+      "mean": "sum / n",
+      "variance": "max(0, (sum_squares - sum^2 / n) / (n - 1))   (sample variance)",
+      "lift": "(tMean - cMean) / cMean",
+      "varianceOfLift": "tVar / (tN * cMean^2) + tMean^2 * cVar / (cN * cMean^4)",
+      "ci": "lift +/- 1.959963984540054 * sqrt(varianceOfLift)   (fixed 95%)",
+      "chance_to_win": "Phi(lift / se)  (standard normal CDF); then 1 - chance_to_win when metric.direction == 'down'",
+      "degenerate": "se == 0 -> ci_low=ci_high=lift, chance_to_win = 0.5 if lift==0 else (1.0 if lift>0 else 0.0) (then direction flip)"
+    },
+    "nullInference": "inference[variant] is null when control missing, OR control.n<50, OR treatment.n<50, OR (aggregation occurrence AND (control.sum<5 OR treatment.sum<5)), OR n<2, OR control mean <= 0",
+    "chanceToWinSemantics": "Probability the treatment beats CONTROL pairwise. Not P(best of all arms). With >=3 arms the values do not sum to 1.",
+    "srm": {"formula": "chi-square goodness of fit on non-quarantined per-variant n vs expected shares, exact survival function for integer df", "minTotalIdentities": 100, "expectedShares": "each MV option's percentage_allocation on the environment DEFAULT feature state / 100, control = remainder", "returnsNullWhen": "total<100, any expected share <= 0, <2 variants, unkeyed MV option, allocations > 100", "CRITICAL": "Experiment creation zeroes every variant allocation on the environment default state (services.py:1087-1112) so expected shares become {variant:0.0, control:1.0}; srm_p_value() returns None when any share <= 0 (stats.py:99). Therefore payload.srm_p_value is expected to be NULL for every experiment created through the API/UI rollout path in v2.295.2. DERIVED FROM SOURCE, NOT EXECUTED. ExPilot must compute SRM itself from payload variants[*].n against the pre-registered split.", "source": ["api/experimentation/services.py:342-356,421-471,1087-1112,1139-1140", "api/experimentation/stats.py:87-108", "api/tests/unit/experimentation/test_stats.py:170-183"]},
+    "source": ["api/experimentation/stats.py", "api/experimentation/services.py:474-509", "docs/docs/experimentation/statistics.md"],
+    "docsSayNotPlanned": ["expected loss (Risk): 'Not currently planned'", "frequentist engine: deferred"],
+    "expilotCrossCheckGuidance": "For occurrence metrics n and sum are exact binomial counts so ExPilot's Beta-Binomial P(variant beats control) can be computed from the same data. Expect agreement within ~0.02-0.05 at moderate n and larger gaps at small n or extreme rates; treat |ExPilot - Flagsmith chance_to_win| beyond a tolerance as a flagged disagreement, not an error. Flagsmith's chance_to_win is direction-adjusted already."
+  },
+  "sdk": {
+    "eventsWire": {
+      "url": "eventsApiUrl (trailing slash normalised) + 'v1/events'. Default eventsApiUrl = https://events.api.flagsmith.com/ (Flagsmith Cloud). Setting only apiUrl does NOT redirect events.",
+      "selfHostedFlagsmithDb": "eventsApiUrl = '<host>/api/' -> POST '<host>/api/v1/events'. '/api/v1/' would produce '/api/v1/v1/events' (404).",
+      "headers": ["X-Environment-Key", "Content-Type: application/json; charset=utf-8", "Flagsmith-SDK-User-Agent", "User-Agent"],
+      "body": {"events": [{"event": "string", "feature_name": "string|null", "identifier": "string|null", "value": "string|null", "traits": "Record|null", "metadata": {"sdk_version": "x.y.z", "experiment_id": "int (exposures only)"}, "timestamp": "epoch ms (Date.now() at buffer time)"}]},
+      "batching": {"flushIntervalMs": 10000, "maxBuffer": 1000, "requestTimeoutMs": 3000, "maxAttempts": 3, "retryStatuses": [408, 429, 500, 502, 503, 504], "keptForNextFlushStatuses": [408, 429, 502, 503, 504], "dropOn": "other statuses; 401/403 disables the processor permanently", "exposureDedupe": "identical exposures within one flush window dropped (key: event, feature_name, identifier, value, experiment_id)"},
+      "source": ["nodejs-sdk@9.5.0 build/esm/sdk/events.js:5-19,82-95,317-385,388-399", "js-sdk@12.6.0 index.js (endpoint = ensureTrailingSlash(eventsApiUrl||default)+'v1/events')"]
+    },
+    "nodejs": {
+      "package": "@flagsmith/nodejs",
+      "latest": "9.5.0",
+      "engines": "node >=20",
+      "minForExperiments": "9.1.0 (verified: 9.0.3 has no getExperimentFlag/flushEvents; 9.1.0 has both). Docs state 9.1.0+ and that old package `flagsmith-nodejs` cannot.",
+      "import": "import { Flagsmith } from '@flagsmith/nodejs'  // also default export; ESM + CJS builds",
+      "constructor": {"environmentKey": "string", "apiUrl": "default https://edge.api.flagsmith.com/api/v1/ (trailing slash normalised)", "enableEvents": "boolean (required for experiment APIs)", "eventProcessorConfig": "{eventsApiUrl?, maxBuffer?, flushInterval?, requestTimeoutMs?} - throws if provided without enableEvents", "defaultFlagHandler": "(featureName)=>DefaultFlag, if absent evaluation failure throws", "requestTimeoutSeconds": "default 10 (seconds)", "retries": "default 3", "customHeaders": "object", "enableLocalEvaluation": "false => remote evaluation via POST {apiUrl}identities/", "enableAnalytics": "boolean"},
+      "methods": {
+        "getExperimentFlag": "async getExperimentFlag(featureName: string, identifier: string, traits?: {[k]: value|TraitConfig}): Promise<Flag|DefaultFlag>. Throws Error('ValueError: enableEvents must be true...') if events disabled. Fetches identity flags (POSTs identities, upserting traits), then records a $flag_exposure ONLY IF flag instanceof Flag && flag.enabled && flag.experiment?.inExperiment && flag.variant !== undefined. Exposure value = flag.variant, metadata.experiment_id, traits = the traits argument.",
+        "trackEvent": "trackEvent(event: string, opts?: {identifier?: string, value?: FlagsmithValue, traits?: {...}, metadata?: Record}): void  (SYNC, buffers). Throws if enableEvents false or event starts with '$'. identifier defaults to null => event cannot join an exposure. value stringified at buffer time.",
+        "trackExposureEvent": "trackExposureEvent(featureName: string, opts: {identifier: string, value?, traits?, metadata?}): void. Skipped (warn) when identifier falsy.",
+        "flushEvents": "async flushEvents(): Promise<void>  (THE METHOD IS flushEvents, there is no flush()). Resolves after the batch is sent, dropped or kept. Never rejects.",
+        "close": "async close(timeoutMs?: number): Promise<void> in 9.5.0 (stops polling, flushes, terminal). 9.1.0 close() has no timeout parameter."
+      },
+      "Flag": {"fields": "value, enabled, isDefault, featureId, featureName, reason?, variant?: string, experiment?: ExperimentMetadata{id:number, name:string, inExperiment:boolean}"},
+      "source": ["nodejs-sdk@9.5.0 build/esm/sdk/index.d.ts", "nodejs-sdk@9.5.0 build/esm/sdk/index.js:80-146,229-316,396-399", "nodejs-sdk@9.5.0 build/esm/sdk/types.d.ts:28-175", "nodejs-sdk@9.5.0 build/esm/sdk/models.js:35-135"]
+    },
+    "js": {
+      "package": "@flagsmith/flagsmith",
+      "latest": "12.6.0",
+      "WRONG_PACKAGE_WARNING": "npm `flagsmith` (10.0.0, dist-tag latest) is a legacy package with no experimentation API. Preflight must look for dependency `@flagsmith/flagsmith`.",
+      "minForExperiments": "12.4.0 per Flagsmith docs. Code check: 12.3.0 typings already expose getExperimentFlag, so the 12.4.0 floor is docs-stated and the reason is UNVERIFIED.",
+      "init": "{environmentID, enableEvents: true, eventProcessorConfig?: {eventsApiUrl?, maxBuffer?, flushInterval?}, api?: 'https://host/api/v1/', identity?}. eventProcessorConfig without enableEvents throws at init.",
+      "methods": {
+        "getExperimentFlag": "getExperimentFlag(featureName: string): IFlagsmithFeature | null  (SYNC, no identity argument; uses the identified user; records $flag_exposure when flag.experiment.inExperiment; plain flag read if events disabled). Marked @experimental @internal.",
+        "useExperiment": "import { useExperiment } from '@flagsmith/flagsmith/react'; useExperiment(featureName: string): IFlagsmithFeature | null  (null until flags load; records exposure when component renders)",
+        "trackEvent": "trackEvent(event: string, opts?: {identifier?: string|null, value?, traits?, metadata?}): void  (no-op if events disabled)",
+        "trackExposureEvent": "trackExposureEvent(featureName: string, opts?: {...}): void",
+        "flushEvents": "flushEvents(): Promise<void>",
+        "close": "close(timeoutMs: number): Promise<void>  (timeout is REQUIRED in the typing)"
+      },
+      "IFlagsmithFeature": "{id?, enabled, value, variant?: string, reason?, experiment?: {id:number, name:string, inExperiment:boolean}}",
+      "source": ["js-sdk@12.6.0 types.d.ts:13-27,140-165,305-372", "js-sdk@12.6.0 react.d.ts:28-37", "js-sdk@12.6.0 event-processor.d.ts"]
+    },
+    "python": {"package": "flagsmith (PyPI)", "minForExperiments": "6.3.0 per docs. The 6.2.0 wheel already contains get_experiment_flag, so the floor is docs-stated and the reason UNVERIFIED.", "methods": "get_experiment_flag(feature_name, identifier=...), track_event(event, identifier=..., value=...), track_exposure_event(feature_name, identifier=..., value=...); EventProcessorConfig(events_api_url=..., max_buffer_items=...)", "eventsEndpoint": "f'{url}v1/events' (flagsmith/analytics.py in the 6.3.0 wheel)", "verifiedDepth": "grepped signatures only, did not read bodies"},
+    "otherMinimums_docsOnly": {"java": "flagsmith-java-client 8.2.0", "go": "flagsmith-go-client/v5 5.3.0", "flutter": "flagsmith 6.2.0"},
+    "minimumsSource": "docs/docs/experimentation/run-an-experiment.mdx:26-70"
+  },
+  "flagsmithCli": {
+    "repo": "Flagsmith/flagsmith-cli v2.0.0 (Go). Install via brew/curl/npm @flagsmith/cli.",
+    "experimentationSupport": "NONE (no experiment/metric/warehouse commands; only a generic `flagsmith api <path>` passthrough).",
+    "relevant": ["flagsmith feature create <name> --value <control> --enabled", "flagsmith feature variant add <flag> --value V --key K --weight 0", "flagsmith flag update --weight <key|id>=<pct>", "flagsmith api <path> --input -"],
+    "note": "ExPilot should call the Admin API directly through @expilot/flagsmith and not depend on this CLI.",
+    "source": ["flagsmith-cli README.md", "internal/cmd/feature.go", "internal/api/client.go:607-666,922"]
+  },
+  "selfHosting": {
+    "availability": "Experimentation is available in self-hosted OSS and Enterprise. No edition/licence/plan gate on self-hosted (is_warehouse_type_available returns True when not SaaS). Flagsmith docs: 'works in both the Open Source version and Enterprise, with no edition restriction'. BETA.",
+    "sources": ["api/experimentation/services.py:138-151", "docs/docs/experimentation/self-hosting.md:14-17"],
+    "env": {
+      "EXPERIMENTATION_ENABLED": "true on the API. Default false. Without it every experimentation admin endpoint returns 403 (permissions.py:11-12). Also set in the stock docker-compose.yml (line 37-39).",
+      "WAREHOUSE_CREDENTIALS_SECRET": "Fernet key material for stored warehouse credentials, default = DJANGO_SECRET_KEY. Compose sets `secret`. Not needed for flagsmith_database mode (no credentials).",
+      "TASK_RUN_METHOD": "default SEPARATE_THREAD (thread in API process); compose sets TASK_PROCESSOR and runs a `flagsmith-task-processor` service (command: run-task-processor, port 8001). Results/exposure refresh run through this task machinery. If TASK_PROCESSOR is selected and no processor is running, refresh stays queued forever (refresh_requested_at set, as_of never advances).",
+      "EXPERIMENTATION_CLICKHOUSE_URL": "ONLY for the managed (SaaS) Flagsmith warehouse used when an environment has NO warehouse connection. Unset on self-hosted: results then fail (last_error_at set). Hence self-hosted needs an explicit warehouse connection.",
+      "DATABASE_URL": "must be PostgreSQL for the flagsmith_database warehouse (compose: postgres:15.5-alpine)."
+    },
+    "dockerCompose": {"file": "docker-compose.yml", "services": ["postgres", "migrate-db", "flagsmith (port 8000)", "flagsmith-task-processor (port 8001)"], "image": "docker.flagsmith.com/flagsmith/flagsmith:2.295.2", "imageTagNote": "LIVE-VERIFIED: the image tag has NO `v` prefix (`:v2.295.2` is 'not found', `:2.295.2` pulls).", "note": "Stock compose has NO ClickHouse, Kafka or ingestion service (docs text 'runs every experimentation service, with a local ClickHouse' is stale/inaccurate for this tag). Events land in the API's own Postgres table."},
+    "flagsmithDatabaseWarehouse": {"createVia": "POST /api/v1/environments/{env}/warehouse-connections/ {warehouse_type:'postgres', config:{source:'flagsmith_database'}}", "storage": "table of Django model SDKExperimentationEvent (migration 0019_add_sdk_experimentation_event)", "events": "POST {host}/api/v1/events (X-Environment-Key). Returns 404 if the env has no such connection.", "warning": "Flagsmith docs: evaluation only, shares the flag-serving DB."},
+    "ownWarehouse": "ClickHouse/Databricks/Postgres/Snowflake need the separate Flagsmith ingestion-server (Rust), Kafka and warehouse-delivery. NOT read, out of scope for ExPilot demo.",
+    "adminApiUrl": "<host>/api/v1/ (compose: http://localhost:8000/api/v1/); SDK apiUrl same; SDK eventsApiUrl <host>/api/",
+    "auditLog": "GET /api/v1/audit/ is filtered by created_date >= now - audit_log_visibility_days. FREE_PLAN_SUBSCRIPTION_METADATA uses default 0 => zero rows on SaaS free and on self-hosted without an enterprise licence. Enterprise licence sets None (unlimited). Spec assumption CONFIRMED. Experiment actions are still written as AuditLog rows (just not visible).",
+    "auditSource": ["api/organisations/subscriptions/metadata.py:6-24", "api/organisations/subscriptions/constants.py:38-42", "api/organisations/models.py:473-492", "api/audit/views.py:77-93"],
+    "frontend": "Warehouse tab hidden unless EXPERIMENTATION_ENABLED (docs).",
+    "liveVerified": {
+      "against": "self-hosted Flagsmith 2.295.2 (docker, Postgres + task processor), 2026-11-26 smoke test",
+      "mvOptionCreate": "POST projects/{pid}/features/{fid}/mv-options/ REQUIRES an integer `feature` in the body: omitted -> 400 {\"feature\":[\"This field is required.\"]}; with it -> 201 {id, uuid, type, string_value, key, default_percentage_allocation: 0.0, feature}.",
+      "projectCreate": "POST /projects/ creates NO environments: GET /environments/?project=<id> returns no rows. Create one with POST /environments/ {name, project} (201).",
+      "warehouseConnections": "GET .../warehouse-connections/ returns a BARE JSON array (not paginated). POST returns 201 with status 'connected' immediately and total_events_received null at first; after traffic it showed total_events_received 374 and unique_events_count 3 (300 exposures + 74 conversions).",
+      "featureStates": "GET featurestates/?feature=<id> is paginated {count, next, previous, results}.",
+      "bootstrap": "Registration via POST /auth/users/ returns 201 with a `key` field. The org Admin API key comes from POST /organisations/{id}/master-api-keys/ (response field `key`).",
+      "resultsWrapper": "GET experiments/{id}/results/ answers {results: {as_of, last_error_at, refresh_requested_at, is_final, payload: {metrics, srm_p_value: null, exposures_timeseries}}}; srm_p_value was null as predicted.",
+      "afterComplete": "After complete/, as_of is pinned to ended_at (api/experimentation/tasks.py: as_of = ended_at or now), so as_of < refresh_requested_at for any refresh requested later. Poll on is_final, never on as_of >= refresh_requested_at."
+    }
+  },
+  "flows": {
+    "preflight": ["GET warehouse-connections/ non-empty and status connected (self-hosted: config {source:flagsmith_database})", "target repo dep @flagsmith/nodejs >=9.1.0 | @flagsmith/flagsmith >=12.4.0 | flagsmith(py) >=6.3.0", "SDK events URL: eventProcessorConfig.eventsApiUrl (or eventsApiUrl option) ends with '/api/' for flagsmith_database mode, must NOT end '/api/v1/'", "each MV option has a non-null key not equal to 'control'", "variation keys in code == prereg keys (code compares to flag.variant / flag.value; remember control key is literal 'control')", "metric event names tracked in code"],
+    "createAndLaunch": ["POST projects/{pid}/features/ (initial_value=control value, default_enabled=true)", "POST mv-options/ per variant (key, value, default_percentage_allocation=0)", "POST experiment-metrics/ per metric (or reuse)", "POST experiments/ with metrics[primary first] and experiment_rollout{enabled:false,...}", "POST experiments/{id}/start/ (Gate 1)"],
+    "readout": ["POST experiments/{id}/results/refresh/ (handle 429 Retry-After, 400 not-started)", "poll GET experiments/{id}/results/ until as_of >= request time or last_error_at > as_of", "compute own stats from payload.metrics[].variants"],
+    "close": ["GET experiments/{id}/ to map key -> MV option id", "POST experiments/{id}/complete/ {rollout_decision, rollout_variant?} (Gate 2)", "optionally POST results/refresh/ afterwards to freeze final results (subject to 5-min cooldown)"]
+  },
+  "specCorrections": [
+    "SPEC says refresh returns/fetches results: results/refresh/ returns 202 with an EMPTY body and computes asynchronously via the task processor. ExPilot must poll GET results/ (as_of / refresh_requested_at / last_error_at).",
+    "SPEC cooldown 'handle 429': confirmed, 300 s, Retry-After integer seconds, body {detail}. The cooldown is anchored on the last refresh REQUEST (refresh_requested_at), per experiment; pre-start refresh is 400 not 429.",
+    "SPEC 'Bayesian Beta-Binomial posteriors from raw counts, cross-check vs Flagsmith' is fine for ExPilot, but Flagsmith itself does NOT use Beta-Binomial: it uses a normal approximation (delta method) per treatment vs control. chance_to_win is pairwise vs control, not P(best). No expected loss exists server-side. Expect small numeric disagreement by construction; raw counts are available as payload variants[*].n/sum/sum_squares.",
+    "SPEC 'SRM chi-square only meaningful >=100 identities' matches Flagsmith's SRM_MIN_TOTAL_IDENTITIES=100, BUT Flagsmith's own srm_p_value is expected to be null for rollout-created experiments (expected shares collapse to {variant:0,control:1}). Cannot cross-check SRM against Flagsmith. ExPilot's own SRM is the only one.",
+    "SPEC '50 identities and 5 conversions per arm': 50 identities applies to every aggregation; 5 conversions applies to OCCURRENCE metrics only. Also applies to the control arm.",
+    "SPEC primary metric (occurrence, direction): Metric has aggregation (count|sum|mean|occurrence) and direction (up|down|informational). The per-experiment label is expected_direction (increase|decrease|not_increase|not_decrease). There is no tolerance, no guardrail flag and no primary flag in the API. Guardrail tolerance/harm probability is entirely ExPilot-side logic. 'metrics[0] is primary' CONFIRMED for the dashboard (getPrimaryMetric = experiment.metrics[0]) but the API gives no ordering guarantee.",
+    "SPEC complete/ 'contract-verified payload': it takes {rollout_decision: control|variant|disable, rollout_variant: <MV option integer id>} and DOES roll out by rewriting the environment default (enabled:true for control/variant, enabled:false for disable) and removing the rollout override. Variants are addressed by numeric id, not key.",
+    "SPEC 'idempotently creates/verifies flag + variants + metrics + experiment': the API has no upsert anywhere. Feature create, mv-option create, metric create and experiment create are all non-idempotent (experiment create 409s on any non-completed experiment for the feature+env). ExPilot must GET/list-then-create.",
+    "SPEC creation: experiment creation REQUIRES experiment_rollout {enabled, rollout_percentage, feature_state_value, multivariate_feature_state_values}; variation weights live there, not on the flag. mv-option `default_percentage_allocation` defaults to 100 (send 0). `control` is a reserved key only on the mv-options endpoint; control's value is the flag's initial_value/feature_state_value, and exposure/variant label for control is the literal string `control`.",
+    "SPEC SDK names: Node SDK has flushEvents() (not flush()) and close(timeoutMs?). trackEvent signature is trackEvent(event, {identifier, value, traits, metadata}) and is synchronous. getExperimentFlag(featureName, identifier, traits?) is async and records an exposure only when flag.enabled && inExperiment && variant defined.",
+    "SPEC / task instruction `npm pack flagsmith@latest` fetches the WRONG package. The experimentation JS/React client is `@flagsmith/flagsmith` (12.6.0). `flagsmith` on npm is legacy 10.0.0. JS getExperimentFlag(featureName) takes no identifier and is synchronous.",
+    "SPEC events URL rule CONFIRMED: SDKs append 'v1/events' to eventsApiUrl, so self-hosted eventsApiUrl must be '<host>/api/' not '<host>/api/v1/'. ADDITION: the events URL is a SEPARATE SDK option (eventProcessorConfig.eventsApiUrl in Node/JS), defaulting to Flagsmith Cloud. Setting apiUrl alone sends events to Cloud and they vanish.",
+    "SPEC experiment lifecycle: statuses are lowercase created/running/paused/completed, initial `created`. complete/ is only valid from running or paused. pause does not stop traffic.",
+    "SPEC 'warehouse connection present' CONFIRMED needed for self-hosted but NOT enforced by create/start (no API check). Without a connection results compute fails (falls through to the SaaS ClickHouse DSN). Self-hosted OSS path is warehouse_type=postgres + config {source:flagsmith_database}; limited to one connection per environment (409).",
+    "SPEC audit rationale CONFIRMED: OSS/free audit_log_visibility_days=0 => GET /audit/ empty. Enterprise licence => unlimited.",
+    "Docs claim the stock docker-compose runs ClickHouse etc.; the compose file at v2.295.2 does not. Plain flagsmith + task-processor + postgres suffices for the Flagsmith-DB warehouse.",
+    "A legacy endpoint GET .../experiments/results/?feature= exists (trait-based) and must not be confused with .../experiments/{id}/results/."
+  ],
+  "unverified": [
+    "Most of this contract comes from source reading. Only what is listed under selfHosting.liveVerified (and marked live-verified inline) was exercised against a running Flagsmith 2.295.2; everything else is still source-derived.",
+    "Retry-After header presence/format relies on DRF 3.18.3 default exception handler (library source not read; repo has no custom handler).",
+    "Exact HTTP status for invalid/missing Admin Api-Key (401 vs 403) and for invalid SDK environment key (derived 403, SDK treats both alike).",
+    "Whether the API blocks flag/variant edits while an experiment runs (docs say 'locked'; no enforcement found in API source, probably UI-only).",
+    "Identity bucketing algorithm for the rollout percentage split and variant weights (engine not read). The mock may use its own deterministic hash.",
+    "Response shapes of projects list, environments list/retrieve and mv-options list (paths/queries confirmed, bodies not read).",
+    "Whether DRF PUT on experiments needs `feature` (use PATCH).",
+    "Python SDK method bodies (signatures grepped from 6.3.0 wheel only); Java/Go/Flutter SDKs not read; version floors for Python (6.3.0) and JS (12.4.0) are docs-stated only.",
+    "The external Flagsmith ingestion-server and warehouse-delivery repos were not read (own-warehouse path).",
+    "MEAN-metric handling for identities with no qualifying events (avg_if NULL vs n) - not traced through dialect SQL.",
+    "The exact serialisation of floating point `sum`/`sum_squares` (python float -> JSON number).",
+    "`flagsmith_schemas.api` (V1IdentitiesResponse/FeatureStateMetadata) package not read; identities response shape derived from serializers and the Node SDK parser."
+  ]
+}

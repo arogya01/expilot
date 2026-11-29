@@ -1,0 +1,22 @@
+{
+  "name": "checkout-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ExPilot demo fixture: a small checkout flow with a live Flagsmith experiment on flag checkout_cta_copy",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@flagsmith/flagsmith": "12.6.0",
+    "@flagsmith/nodejs": "9.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2"
+  }
+}

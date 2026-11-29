@@ -1,0 +1,4 @@
+[
+ {"id":"fx-hero","section":"#top","narration":"Experiments that ship themselves. Pick a scenario and watch the board decide.","minSeconds":4,"actions":[{"click":{"sel":"[data-scenario=\"harm\"]"}},{"wait":{"ms":1000}},{"click":{"sel":"[data-scenario=\"nonexistent\"]"}}]},
+ {"id":"fx-gate","section":"#gate","narration":"Try the gate. Control is refused, and the real variant ships.","minSeconds":4,"actions":[{"scroll":{"to":"#gate"}},{"type":{"sel":"#gateInput","text":"control","delayMs":60}},{"click":{"sel":"[data-gate-submit]"}},{"scrollBy":{"px":300,"ms":900}}]}
+]

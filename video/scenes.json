@@ -1,0 +1,252 @@
+[
+  {
+    "id": "01-hook",
+    "section": "#top",
+    "narration": "Starting an experiment is easy. Deciding it honestly is the hard part. This is ExPilot, the experiment closer for Flagsmith. Watch the board. It keeps running until the rules say otherwise.",
+    "actions": [
+      {
+        "do": "scroll",
+        "to": "#top"
+      },
+      {
+        "do": "wait",
+        "ms": 3000
+      },
+      {
+        "do": "click",
+        "sel": "[data-scenario=\"ship\"]"
+      },
+      {
+        "do": "wait",
+        "ms": 7000
+      }
+    ],
+    "minSeconds": 14
+  },
+  {
+    "id": "02-failures",
+    "section": "#why",
+    "narration": "Teams peek at the dashboard every day and ship the first green. In simulation, that inflates false ships to about fourteen percent. Lopsided traffic splits go unnoticed. The Guardrail gets glanced at, not enforced. And the losing flag lives in the code forever.",
+    "actions": [
+      {
+        "do": "scroll",
+        "to": "#why"
+      },
+      {
+        "do": "wait",
+        "ms": 3000
+      },
+      {
+        "do": "scrollBy",
+        "px": 300,
+        "ms": 3500
+      },
+      {
+        "do": "wait",
+        "ms": 3000
+      },
+      {
+        "do": "scrollBy",
+        "px": 300,
+        "ms": 3500
+      }
+    ],
+    "minSeconds": 17
+  },
+  {
+    "id": "03-loop",
+    "section": "#loop",
+    "narration": "So ExPilot runs a loop. It writes an Experiment Plan and locks it with a hash. It launches, reads the results, and closes. Two steps sit behind an Approval Gate, where a human must type the exact words. The agent cannot approve itself.",
+    "actions": [
+      {
+        "do": "scroll",
+        "to": "#loop"
+      },
+      {
+        "do": "wait",
+        "ms": 2500
+      },
+      {
+        "do": "click",
+        "sel": "[data-step=\"0\"]"
+      },
+      {
+        "do": "wait",
+        "ms": 3000
+      },
+      {
+        "do": "click",
+        "sel": "[data-step=\"1\"]"
+      },
+      {
+        "do": "wait",
+        "ms": 3500
+      },
+      {
+        "do": "click",
+        "sel": "[data-step=\"4\"]"
+      },
+      {
+        "do": "wait",
+        "ms": 4000
+      }
+    ],
+    "minSeconds": 16
+  },
+  {
+    "id": "04-rules",
+    "section": "#rules",
+    "narration": "The decision is code, not vibes. Rules are fixed before launch. Early peeking faces a stricter bar, cutting it to about five percent. A sample ratio check throws out a lopsided split. The model never decides. It writes the memo.",
+    "actions": [
+      {
+        "do": "scroll",
+        "to": "#rules"
+      },
+      {
+        "do": "wait",
+        "ms": 3000
+      },
+      {
+        "do": "scrollBy",
+        "px": 350,
+        "ms": 3000
+      },
+      {
+        "do": "wait",
+        "ms": 3500
+      },
+      {
+        "do": "scrollBy",
+        "px": 400,
+        "ms": 3000
+      },
+      {
+        "do": "wait",
+        "ms": 2500
+      }
+    ],
+    "minSeconds": 15
+  },
+  {
+    "id": "05-safety",
+    "section": "#safety",
+    "narration": "The model proposes. A human approves. The model never holds a write key. Every action lands in an Audit Record, each entry hashed to the one before it, so tampering is detected.",
+    "actions": [
+      {
+        "do": "scroll",
+        "to": "#safety"
+      },
+      {
+        "do": "wait",
+        "ms": 3500
+      },
+      {
+        "do": "scrollBy",
+        "px": 300,
+        "ms": 3000
+      },
+      {
+        "do": "wait",
+        "ms": 4500
+      }
+    ],
+    "minSeconds": 13
+  },
+  {
+    "id": "06-gate",
+    "section": "#gate",
+    "narration": "Try the gate. I type control. Refused. That contradicts the decision, ship. So I type the winning Variant instead. It ships, and a cleanup diff appears. ExPilot never applies it for you.",
+    "actions": [
+      {
+        "do": "scroll",
+        "to": "#gate"
+      },
+      {
+        "do": "wait",
+        "ms": 1500
+      },
+      {
+        "do": "type",
+        "sel": "#gateInput",
+        "text": "control",
+        "delayMs": 90
+      },
+      {
+        "do": "click",
+        "sel": "[data-gate-submit]"
+      },
+      {
+        "do": "wait",
+        "ms": 3000
+      },
+      {
+        "do": "clear",
+        "sel": "#gateInput"
+      },
+      {
+        "do": "type",
+        "sel": "#gateInput",
+        "text": "complete_secure_checkout",
+        "delayMs": 70
+      },
+      {
+        "do": "click",
+        "sel": "[data-gate-submit]"
+      },
+      {
+        "do": "wait",
+        "ms": 3500
+      },
+      {
+        "do": "scrollBy",
+        "px": 420,
+        "ms": 1600
+      },
+      {
+        "do": "wait",
+        "ms": 2500
+      }
+    ],
+    "minSeconds": 15
+  },
+  {
+    "id": "07-quickstart",
+    "section": "#quickstart",
+    "narration": "To try it, run npm run expilot, dash dash, demo. No accounts, no network after install. It runs on a Flagsmith simulator with simulated traffic, and the product says so. I also ran the full loop once on self-hosted Flagsmith, version two point two nine five point two.",
+    "actions": [
+      {
+        "do": "scroll",
+        "to": "#quickstart"
+      },
+      {
+        "do": "wait",
+        "ms": 3000
+      },
+      {
+        "do": "click",
+        "sel": ".real summary"
+      },
+      {
+        "do": "wait",
+        "ms": 6000
+      }
+    ],
+    "minSeconds": 16
+  },
+  {
+    "id": "08-closer",
+    "section": "#closer",
+    "narration": "Delete Flagsmith and ExPilot is useless. That is the point.",
+    "actions": [
+      {
+        "do": "scroll",
+        "to": "#closer"
+      },
+      {
+        "do": "wait",
+        "ms": 4000
+      }
+    ],
+    "minSeconds": 6
+  }
+]

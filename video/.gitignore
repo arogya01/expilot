@@ -1,0 +1,5 @@
+node_modules
+clips
+out
+audio/*.mp3
+.env

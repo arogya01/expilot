@@ -1,0 +1,13 @@
+{
+  "name": "@expilot/simulator",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {"@expilot/contracts":"*","@flagsmith/nodejs":"9.5.0"},
+  "devDependencies": {}
+}

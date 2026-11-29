@@ -1,0 +1,21 @@
+{
+  "name": "expilot-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "record": "node record.mjs",
+    "assemble": "bash assemble.sh",
+    "dry-audio": "bash make-silent-audio.sh",
+    "captions": "node render-captions.mjs",
+    "shots": "node shots.mjs",
+    "overflow": "node overflow.mjs",
+    "pubcheck": "node pubcheck.mjs",
+    "tts": "node tts.mjs",
+    "og": "node og.mjs",
+    "voices": "node voices.mjs",
+    "design": "node design.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}

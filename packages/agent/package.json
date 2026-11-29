@@ -1,0 +1,13 @@
+{
+  "name": "@expilot/agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {"@expilot/contracts":"*","@expilot/stats":"*","@expilot/flagsmith":"*","@expilot/mock-flagsmith":"*","@expilot/simulator":"*","@expilot/cleanup":"*","@anthropic-ai/sdk":"1.14.0","zod":"4.6.7"},
+  "devDependencies": {}
+}

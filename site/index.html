@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ExPilot · Flagsmith starts it. ExPilot decides it.</title>
+  <meta name="description" content="ExPilot closes the loop on Flagsmith experiments: a locked Experiment Plan, Bayesian readouts, SRM and guardrail checks, two typed Approval Gates and a hash-chained Audit Record." />
+  <meta name="theme-color" content="#0a0a09" />
+  <meta name="color-scheme" content="dark" />
+  <meta property="og:title" content="ExPilot · Flagsmith starts the experiment. ExPilot decides it." />
+  <meta property="og:description" content="Locked plans, honest statistics, two typed Approval Gates and an audit chain for Flagsmith experiments." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="/og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=Big+Shoulders+Display:wght@700;800;900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav" id="nav">
+    <a class="brand" href="#top" aria-label="ExPilot home">
+      <span class="brand-mark" aria-hidden="true">EX</span>
+      <span class="brand-name">EXPILOT</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#why"><b>01</b> Why</a>
+      <a href="#loop"><b>02</b> Loop</a>
+      <a href="#rules"><b>03</b> Rules</a>
+      <a href="#safety"><b>04</b> Safety</a>
+      <a href="#quickstart"><b>05</b> Quickstart</a>
+    </nav>
+    <div class="nav-right">
+      <span class="clock"><span class="clock-l">Local</span> <span data-clock class="board board--xs" style="--len:5"></span></span>
+      <a class="btn btn--y" href="#gate">Try the gate <span aria-hidden="true">→</span></a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ============ HERO ============ -->
+    <section class="hero" id="top">
+      <div class="annc" role="note">
+        <span class="annc-tag">Now boarding</span>
+        <span class="annc-text">Flagsmith “Toggle Wars” hackathon build · Simulated traffic is always labelled · MIT licensed</span>
+      </div>
+
+      <div class="hero-grid wrap">
+        <div class="hero-copy">
+          <p class="kicker">Experiment decisions for Flagsmith</p>
+          <h1 class="h1">
+            <span class="h1-a">Flagsmith starts the experiment.</span>
+            <span class="h1-b">ExPilot decides it.</span>
+          </h1>
+          <p class="lede">Starting an A/B test is easy; deciding it honestly is where teams slip. ExPilot locks the Experiment Plan by sha256, runs the statistics in code, and stops at two typed Approval Gates: one to launch, one to close.</p>
+          <div class="hero-cta">
+            <button class="cmd" data-copy="npm ci && npm run expilot -- demo" type="button">
+              <span class="cmd-p">$</span> npm run expilot -- demo
+              <span class="cmd-c" data-copy-label>copy</span>
+            </button>
+            <a class="btn btn--ghost" href="#loop">See the loop <span aria-hidden="true">↓</span></a>
+          </div>
+          <p class="fine">Runs offline in ~20s against a bundled mock Flagsmith (simulated traffic). Node 22+.</p>
+        </div>
+
+        <div class="panel live" data-live>
+          <div class="panel-head">
+            <span class="ph-title">Decisions · live</span>
+            <span class="ph-sim">Simulated traffic</span>
+          </div>
+
+          <div class="flights" role="tablist" aria-label="Scenario">
+            <button role="tab" aria-selected="true" data-scenario="ship"><b>EX101</b> Clean win</button>
+            <button role="tab" aria-selected="false" data-scenario="harm"><b>EX202</b> Guardrail harm</button>
+            <button role="tab" aria-selected="false" data-scenario="srm"><b>EX303</b> Broken split</button>
+          </div>
+
+          <div class="status-row">
+            <span class="lbl">Status</span>
+            <div class="board board--xl" data-v="decision" data-verdict="KEEP_RUNNING" style="--len:12" aria-live="polite"></div>
+          </div>
+          <p class="why" data-v="why">Collecting traffic. No decision before the minimum sample.</p>
+
+          <div class="scope">
+            <svg viewBox="0 0 720 250" role="img" aria-label="Posterior distributions for Control and Variant">
+              <g class="ax" data-axis></g>
+              <path class="area-c" data-area="c" />
+              <path class="area-v" data-area="v" />
+              <path class="line-c" data-line="c" />
+              <path class="line-v" data-line="v" />
+              <text class="lab-c" data-label="c" text-anchor="end">CONTROL</text>
+              <text class="lab-v" data-label="v">VARIANT</text>
+              <g data-delta opacity="0"><path data-delta-path class="delta" /><text data-delta-text class="delta-t" text-anchor="middle"></text></g>
+            </svg>
+          </div>
+
+          <dl class="stats">
+            <div><dt>n per arm C/V</dt><dd class="board board--sm" data-r="n" style="--len:9"></dd></div>
+            <div><dt>P(V beats C)</dt><dd class="board board--sm" data-r="p" style="--len:6"></dd></div>
+            <div><dt>Lift 95% CrI</dt><dd class="board board--sm" data-r="lift" style="--len:9"></dd></div>
+            <div><dt>SRM p</dt><dd class="board board--sm" data-r="srm" style="--len:6"></dd></div>
+            <div><dt>Refunds P(harm)</dt><dd class="board board--sm" data-r="harm" style="--len:6"></dd></div>
+          </dl>
+
+          <div class="meter" aria-hidden="true">
+            <div class="meter-track"><div class="meter-bar" data-progress></div><span class="meter-tick"></span></div>
+            <div class="meter-l"><span>0</span><span>MIN 1094</span><span>MAX 2188 / ARM</span></div>
+          </div>
+
+          <p class="awaiting" data-awaiting hidden><span class="blink">●</span> Gate 2 · awaiting a human · type <code data-await-key>complete_secure_checkout</code></p>
+        </div>
+      </div>
+
+      <div class="ticker" aria-hidden="true">
+        <div class="ticker-track">
+          <span>Plan locked by sha256</span><i>✦</i><span>Sample size computed by code</span><i>✦</i><span>2 typed Approval Gates</span><i>✦</i><span>Hash-chained Audit Record</span><i>✦</i><span>The LLM proposes. Code decides. A human closes.</span><i>✦</i>
+          <span>Plan locked by sha256</span><i>✦</i><span>Sample size computed by code</span><i>✦</i><span>2 typed Approval Gates</span><i>✦</i><span>Hash-chained Audit Record</span><i>✦</i><span>The LLM proposes. Code decides. A human closes.</span><i>✦</i>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ WHY ============ -->
+    <section class="sec" id="why">
+      <div class="wrap">
+        <h2 class="sign"><span class="sign-n">01</span> The half nobody automates <span class="sign-a" aria-hidden="true">→</span></h2>
+        <p class="sec-lede">Most “AI + feature flags” demos stop at <em>describe a flag, get a flag</em>. The trouble starts after creation. Four failure modes, four fixes.</p>
+
+        <div class="fails">
+          <article class="fail" data-fail data-from="FALSE WIN" data-to="HELD">
+            <header><span class="code">Fail 01</span><span class="fail-t">Peeking</span></header>
+            <div class="board board--md" style="--len:9" data-flip></div>
+            <p>Teams check daily and ship the first green. In an A/A simulation, a fixed 0.95 bar checked every few minutes ships a false winner <b>about 14%</b> of the time.</p>
+            <p class="fix"><span>ExPilot</span> requires 0.995 before the maximum sample. False ships drop to <b>about 5%</b>.</p>
+          </article>
+          <article class="fail" data-fail data-from="SKEWED" data-to="INVALID">
+            <header><span class="code">Fail 02</span><span class="fail-t">Lopsided split</span></header>
+            <div class="board board--md" style="--len:9" data-flip></div>
+            <p>Nobody checks that traffic really split 50/50. A sample ratio mismatch silently invalidates everything downstream.</p>
+            <p class="fix"><span>ExPilot</span> runs a chi-square test on exposed identities at every readout. Below p&nbsp;=&nbsp;0.001 the result is INVALID and shipping is blocked.</p>
+          </article>
+          <article class="fail" data-fail data-from="SHIPPED" data-to="ROLL_BACK">
+            <header><span class="code">Fail 03</span><span class="fail-t">Glanced-at guardrails</span></header>
+            <div class="board board--md" style="--len:9" data-flip></div>
+            <p>Refunds get a look, not a rule. A “winner” that quietly raises refunds still ships.</p>
+            <p class="fix"><span>ExPilot</span> forces ROLL_BACK once P(harm beyond tolerance) ≥ 0.95, even before the minimum sample.</p>
+          </article>
+          <article class="fail" data-fail data-from="STALE" data-to="PATCHED">
+            <header><span class="code">Fail 04</span><span class="fail-t">Flags that never die</span></header>
+            <div class="board board--md" style="--len:9" data-flip></div>
+            <p>The losing branch stays in the code forever, one more dead branch nobody dares delete.</p>
+            <p class="fix"><span>ExPilot</span> writes a cleanup patch, proves it applies and typechecks, and hands it over without applying it.</p>
+          </article>
+        </div>
+
+        <aside class="notice">
+          <span class="notice-tag">Why not Flagsmith MCP?</span>
+          <p>The official Flagsmith MCP server’s OpenAPI filter drops <code>start/</code> <code>pause/</code> <code>complete/</code> <code>results/refresh/</code>, so an agent can create an experiment but not start, refresh or close it. ExPilot calls those endpoints directly, behind typed Approval Gates.</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============ LOOP ============ -->
+    <section class="sec sec--panel" id="loop">
+      <div class="wrap">
+        <h2 class="sign"><span class="sign-n">02</span> Six steps, two gates <span class="sign-a" aria-hidden="true">→</span></h2>
+        <p class="sec-lede">Six commands from Experiment Plan to Audit Record. At each Approval Gate, ExPilot stops until a human types the exact confirmation into a real terminal or the approval console. Output is verbatim from <code>expilot demo</code>, trimmed for width.</p>
+
+        <div class="loop">
+          <div class="dep" role="tablist" aria-label="Loop steps">
+            <div class="dep-head" aria-hidden="true"><span>Step</span><span>Command</span><span>Gate</span><span>Remarks</span></div>
+            <button class="dep-row" role="tab" data-step="0" aria-selected="true"><span class="d-n">01</span><span class="d-c">expilot plan</span><span class="d-g">--</span><span class="board board--sm" data-dep style="--len:9"></span></button>
+            <button class="dep-row" role="tab" data-step="1" aria-selected="false"><span class="d-n">02</span><span class="d-c">expilot launch</span><span class="d-g is-gate">G1</span><span class="board board--sm" data-dep style="--len:9"></span></button>
+            <button class="dep-row" role="tab" data-step="2" aria-selected="false"><span class="d-n">03</span><span class="d-c">expilot simulate</span><span class="d-g">--</span><span class="board board--sm" data-dep style="--len:9"></span></button>
+            <button class="dep-row" role="tab" data-step="3" aria-selected="false"><span class="d-n">04</span><span class="d-c">expilot readout</span><span class="d-g">--</span><span class="board board--sm" data-dep style="--len:9"></span></button>
+            <button class="dep-row" role="tab" data-step="4" aria-selected="false"><span class="d-n">05</span><span class="d-c">expilot close</span><span class="d-g is-gate">G2</span><span class="board board--sm" data-dep style="--len:9"></span></button>
+            <button class="dep-row" role="tab" data-step="5" aria-selected="false"><span class="d-n">06</span><span class="d-c">cleanup + audit</span><span class="d-g">--</span><span class="board board--sm" data-dep style="--len:9"></span></button>
+          </div>
+
+          <div class="term" data-term>
+            <div class="term-bar">
+              <span class="term-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="term-title" data-term-title>expilot plan</span>
+            </div>
+            <span class="term-timer" data-term-timer aria-hidden="true"></span>
+            <pre class="term-body" data-term-body aria-live="off"></pre>
+            <p class="term-cap" data-term-caption></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ RULES ============ -->
+    <section class="sec" id="rules">
+      <div class="wrap">
+        <h2 class="sign"><span class="sign-n">03</span> Rules, written before launch <span class="sign-a" aria-hidden="true">→</span></h2>
+        <p class="sec-lede">Deterministic code runs these rules in order; first match wins. Each arm gets an independent Beta-Binomial posterior from Flagsmith’s raw counts. Code, never the model, sets the sample size with a two-proportion z calculation (α 0.05, power 0.8, 20% baseline, 25% minimum detectable effect): 1094 identities per arm, capped at 2188.</p>
+
+        <ol class="rules" data-rules>
+          <li><span class="r-n">1</span><span class="board board--md r-b" data-rule="INVALID" style="--len:12"></span><span class="r-if">SRM p &lt; 0.001, from 100 identities</span><span class="r-then">Block shipping, list likely causes</span></li>
+          <li><span class="r-n">2</span><span class="board board--md r-b" data-rule="ROLL_BACK" style="--len:12"></span><span class="r-if">Any Guardrail P(harm beyond tolerance) ≥ 0.95</span><span class="r-then">Force ROLL_BACK, even before the minimum sample</span></li>
+          <li><span class="r-n">3</span><span class="board board--md r-b" data-rule="KEEP_RUNNING" style="--len:12"></span><span class="r-if">Below 1094 per arm, too short, or stale data</span><span class="r-then">Keep collecting, with a peeking warning</span></li>
+          <li><span class="r-n">4</span><span class="board board--md r-b" data-rule="SHIP" style="--len:12"></span><span class="r-if">P(win) ≥ 0.995 before max, ≥ 0.95 at 2188</span><span class="r-then">SHIP the Variant, if no Guardrail harm</span></li>
+          <li><span class="r-n">5</span><span class="board board--md r-b" data-rule="INCONCLUSIVE" style="--len:12"></span><span class="r-if">Max sample reached, no winner</span><span class="r-then">Keep Control, report expected loss</span></li>
+        </ol>
+
+        <div class="rules-grid">
+          <figure class="calib panel" data-calib>
+            <figcaption><b>False ships in an A/A simulation.</b> Nothing differs, so every SHIP is wrong. Checked every few minutes. Source: <code>scripts/peek-calibration.ts</code></figcaption>
+            <div class="cal-row"><span class="cal-l">Fixed 0.95 bar</span><span class="leds" data-leds="14" aria-hidden="true"></span><span class="cal-v bad">≈14%</span></div>
+            <div class="cal-row"><span class="cal-l">ExPilot bar</span><span class="leds" data-leds="5" aria-hidden="true"></span><span class="cal-v good">≈5%</span></div>
+            <div class="cal-scale" aria-hidden="true"><span>0</span><span>5%</span><span>10%</span><span>15%</span><span>20%</span></div>
+          </figure>
+
+          <div class="cmp panel">
+            <p class="cmp-cap">What Flagsmith computes, and what ExPilot recomputes. Read from the Flagsmith 2.295.2 source and confirmed against a live self-hosted instance.</p>
+            <div class="cmp-scroll">
+            <table>
+              <thead><tr><th></th><th>Flagsmith</th><th>ExPilot</th></tr></thead>
+              <tbody>
+                <tr><th>Model</th><td>Normal approximation, each variant vs control</td><td>Independent Beta-Binomial posteriors from raw counts</td></tr>
+                <tr><th>Win probability</th><td><code>chance_to_win</code>, pairwise vs control</td><td>P(beats control) per variant, plus P(best of all arms)</td></tr>
+                <tr><th>Expected loss</th><td class="no">not provided</td><td>computed</td></tr>
+                <tr><th>SRM</th><td><code>srm_p_value</code>, null on the API rollout path</td><td>chi-square on exposed identities, every readout</td></tr>
+                <tr><th>Guardrails</th><td class="no">no concept</td><td>tolerance and P(harm) per guardrail, enforced</td></tr>
+                <tr><th>Floors</th><td>hidden below 50 identities per arm</td><td>mirrors the same floors, so harm cannot hide</td></tr>
+              </tbody>
+            </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SAFETY ============ -->
+    <section class="sec sec--panel" id="safety">
+      <div class="wrap">
+        <h2 class="sign"><span class="sign-n">04</span> The model never holds a key <span class="sign-a" aria-hidden="true">→</span></h2>
+        <p class="sec-lede">The model only gets read and propose tools. Only a human can mint an Approval, and it is verified at runtime on every mutating Flagsmith Admin API call. Against live Flagsmith there is no bypass flag; a non-TTY stdin exits with code 2.</p>
+
+        <div class="lanes">
+          <div class="lane">
+            <span class="lane-k">Model</span>
+            <h3>Reads &amp; proposes</h3>
+            <p>Greps for real <code>trackEvent</code> names, drafts the Experiment Plan, narrates the memo.</p>
+            <p class="lane-x"><s>create</s> <s>start</s> <s>complete</s> <s>update</s></p>
+          </div>
+          <span class="lane-arrow" aria-hidden="true"><span>proposal</span></span>
+          <div class="lane lane--h">
+            <span class="lane-k">Human</span>
+            <h3>Mints an Approval</h3>
+            <p>A CLI prompt on a real TTY, or the console with session cookie, CSRF token and typed text.</p>
+            <p class="lane-typed"><span>›</span> checkout_cta_copy</p>
+          </div>
+          <span class="lane-arrow" aria-hidden="true"><span>approval</span></span>
+          <div class="lane">
+            <span class="lane-k">Admin client</span>
+            <h3>Checks, then calls</h3>
+            <p>Signature, single-use nonce, action, target, plan sha256, TTL. Only then the Flagsmith Admin API.</p>
+            <p class="lane-ok">→ Flagsmith Admin API</p>
+          </div>
+        </div>
+
+        <div class="audit">
+          <div class="audit-copy">
+            <h3 class="h3">Audit Record</h3>
+            <p>Self-hosted and free-plan Flagsmith return zero audit rows, so ExPilot keeps its own Audit Record: every Experiment Plan lock, approval, amendment and API call (keys redacted) is appended to <code>audit.jsonl</code> as a sha256 hash chain, with an HMAC-keyed head anchor so truncation is detected.</p>
+            <p class="audit-ok"><span class="dot"></span> audit chain OK: 55 events, each hashed to the previous</p>
+          </div>
+          <ol class="chain" data-chain aria-label="Audit chain entries"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ GATE ============ -->
+    <section class="sec sec--gate" id="gate">
+      <div class="wrap">
+        <h2 class="sign sign--k"><span class="sign-n">G2</span> Your turn at Gate 2 <span class="sign-a" aria-hidden="true">→</span></h2>
+        <p class="sec-lede">Approval Gate 2 is not a rubber stamp. Type the winning Variant key from the close dossier below to roll it out, or type <code>control</code> first and watch ExPilot refuse it without a logged <code>--override</code> reason.</p>
+
+        <div class="pass" data-dossier>
+          <div class="pass-main">
+            <div class="pass-top">
+              <span class="pass-air"><span class="brand-mark" aria-hidden="true">EX</span> EXPILOT</span>
+              <span class="pass-kind">Close dossier · Gate 2</span>
+              <span class="pass-sim">Simulated traffic</span>
+            </div>
+            <div class="pass-fields">
+              <div><span>Experiment</span><b>checkout_cta_copy</b></div>
+              <div><span>Gate</span><b class="big">2</b></div>
+              <div><span>Decision</span><b class="good">SHIP · PRIMARY_WIN</b></div>
+              <div><span>P(beats control)</span><b>100.0%</b><em>99.5% required</em></div>
+              <div><span>Lift, 95% CrI</span><b>+40.9%</b><em>+23.4% to +61.1%</em></div>
+              <div><span>Guardrail · SRM</span><b>within · p 0.827</b></div>
+              <div class="wide"><span>Plan sha256</span><b class="mono">a481068376d64ca9… · no amendments</b></div>
+            </div>
+            <label class="pass-input" for="gateInput">
+              <span class="pi-l">Type the Variant key to roll out to everyone</span>
+              <span class="pi-row">
+                <span class="pi-p">›</span>
+                <input id="gateInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type the variation key" />
+                <button type="button" class="btn btn--y" data-gate-submit>Board ↵</button>
+              </span>
+            </label>
+            <p class="gate-msg" data-gate-msg role="status"></p>
+            <div class="stamp" aria-hidden="true"><span>Shipped</span><small>typed by a human</small></div>
+          </div>
+          <div class="pass-stub" aria-hidden="true">
+            <span class="stub-k">Flag</span><b>checkout_cta_copy</b>
+            <span class="stub-k">Variant</span><b>complete_secure_checkout</b>
+            <span class="barcode"></span>
+            <span class="stub-h">a4810683 · 55 events</span>
+          </div>
+        </div>
+
+        <div class="after">
+          <div class="diff" data-diff hidden>
+            <p class="diff-h"><b>cleanup.patch</b> · CheckoutButton.tsx <span class="ok">git apply --check: ok</span> <span class="ok">typecheck: ok</span></p>
+<pre><span class="ctx"> export function CheckoutButton({ total, onPay }) {</span>
+<span class="del">-  // Experiment: which call-to-action copy converts better?</span>
+<span class="del">-  const flag = useExperiment("checkout_cta_copy");</span>
+<span class="del">-  const variant = flag?.variant ?? "control";</span>
+<span class="del">-  const isSecure = variant === "complete_secure_checkout";</span>
+<span class="ctx">   const [busy, setBusy] = useState(false);</span>
+<span class="ctx">   …</span>
+<span class="del">-  &lt;button className={isSecure ? "cta cta--benefit" : "cta"} …&gt;</span>
+<span class="del">-    {isSecure ? "Complete secure checkout" : "Buy now"}</span>
+<span class="add">+  &lt;button className="cta cta--benefit" …&gt;</span>
+<span class="add">+    Complete secure checkout</span></pre>
+            <p class="diff-f">ExPilot does not apply this. It prints the git and gh commands, and a human opens the pull request.</p>
+          </div>
+          <div class="tail panel">
+            <p class="tail-h">Audit tail</p>
+            <ol class="chain chain--tail" data-chain-tail><li class="is-wait"><span class="i">…</span><span class="ev">waiting for Gate 2</span><span></span></li></ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ QUICKSTART ============ -->
+    <section class="sec" id="quickstart">
+      <div class="wrap">
+        <h2 class="sign"><span class="sign-n">05</span> Quickstart <span class="sign-a" aria-hidden="true">→</span></h2>
+        <p class="sec-lede">Reproduces offline against a bundled mock Flagsmith matching the source-verified API contract (41 endpoints), with the real <code>@flagsmith/nodejs</code> SDK sending simulated traffic. Only <code>expilot demo</code> auto-answers both Approval Gates, and it prints each as <code>[demo] human typed: …</code>.</p>
+
+        <div class="qs">
+          <div class="qs-cmds">
+            <button class="cmd" type="button" data-copy="npm ci"><span class="cmd-p">$</span> npm ci <span class="cmd-c" data-copy-label>copy</span></button>
+            <button class="cmd" type="button" data-copy="npm run expilot -- demo"><span class="cmd-p">$</span> npm run expilot -- demo <span class="cmd-c" data-copy-label>copy</span></button>
+            <button class="cmd" type="button" data-copy="npm run console"><span class="cmd-p">$</span> npm run console <span class="cmd-c" data-copy-label>copy</span></button>
+            <button class="cmd" type="button" data-copy="scripts/demo.sh both"><span class="cmd-p">$</span> scripts/demo.sh both <span class="cmd-c" data-copy-label>copy</span></button>
+          </div>
+          <pre class="qs-out"><span class="dim">[demo] human typed: checkout_cta_copy</span>
+<span class="ok">DECISION: SHIP complete_secure_checkout</span>   <span class="dim">rule PRIMARY_WIN</span>
+<span class="dim">[demo] human typed: complete_secure_checkout</span>
+<span class="ok">Closed: rolled out complete_secure_checkout (decision SHIP).</span>
+<span class="ok">audit chain OK: 55 events, each hashed to the previous</span></pre>
+        </div>
+
+        <details class="real">
+          <summary>Run it against a real Flagsmith</summary>
+          <p>The live path ran end to end (plan, preflight, launch, simulate, readout, close, audit verify) against a self-hosted Flagsmith 2.295.2 brought up from <code>infra/</code>. Flagsmith Cloud has not been tried.</p>
+<pre>docker compose -f infra/docker-compose.yml up -d
+npx tsx infra/bootstrap.ts
+infra/ex.sh plan "&lt;hypothesis&gt;" --repo demo/checkout-app
+infra/ex.sh launch checkout_cta_copy   <span class="dim"># Gate 1 needs a real terminal</span></pre>
+        </details>
+      </div>
+    </section>
+
+    <!-- ============ CLOSER ============ -->
+    <section class="closer" id="closer">
+      <div class="wrap">
+        <div class="closer-board panel" data-closer aria-label="Delete Flagsmith and ExPilot is useless.">
+          <div class="board board--lg" style="--len:11" data-line="DELETE"></div>
+          <div class="board board--lg" style="--len:11" data-line="FLAGSMITH"></div>
+          <div class="board board--lg" style="--len:11" data-line="AND EXPILOT"></div>
+          <div class="board board--lg" style="--len:11" data-line="IS USELESS."></div>
+        </div>
+        <div class="closer-side">
+          <p class="closer-point">That is the point.</p>
+          <p class="closer-text">ExPilot finishes what Flagsmith Experimentation starts. It calls the <code>start/</code>, <code>results/refresh/</code> and <code>complete/</code> endpoints that agents otherwise cannot reach, enforces the statistics teams skip, and keeps a human’s fingers on the only two keys that change production.</p>
+          <div class="hero-cta">
+            <button class="cmd" data-copy="npm ci && npm run expilot -- demo" type="button"><span class="cmd-p">$</span> npm run expilot -- demo <span class="cmd-c" data-copy-label>copy</span></button>
+            <a class="btn btn--y" href="#gate">Try the gate <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <span class="brand"><span class="brand-mark" aria-hidden="true">EX</span><span class="brand-name">EXPILOT</span></span>
+      <span>Built for the WeMakeDevs × Flagsmith “Toggle Wars” hackathon · Track 02: AI agents + feature flags</span>
+      <span>MIT licensed</span>
+    </div>
+  </footer>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

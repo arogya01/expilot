@@ -1,0 +1,12 @@
+node_modules
+dist
+.scratch
+.env*
+!.env.example
+experiments/*
+!experiments/.gitkeep
+coverage
+*.tsbuildinfo
+
+.expilot
+.claude

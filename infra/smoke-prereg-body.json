@@ -1,0 +1,71 @@
+{
+ "schemaVersion": 1,
+ "experimentKey": "checkout_cta_copy",
+ "hypothesis": "Changing the checkout button copy to 'Complete secure checkout' will raise checkout completion",
+ "flagKey": "checkout_cta_copy",
+ "control": {
+  "key": "control",
+  "label": "Control",
+  "value": {
+   "type": "string",
+   "value": "control"
+  }
+ },
+ "variations": [
+  {
+   "key": "complete_secure_checkout",
+   "label": "Complete secure checkout",
+   "value": {
+    "type": "string",
+    "value": "complete_secure_checkout"
+   },
+   "weight": 50
+  }
+ ],
+ "primaryMetric": {
+  "metric": {
+   "name": "Primary conversion",
+   "description": "Identity converted at least once",
+   "aggregation": "occurrence",
+   "direction": "up",
+   "event": "checkout_completed"
+  },
+  "expectedDirection": "increase"
+ },
+ "guardrails": [
+  {
+   "metric": {
+    "name": "Guardrail",
+    "description": "Identity hit the guardrail event at least once",
+    "aggregation": "occurrence",
+    "direction": "down",
+    "event": "refund_requested"
+   },
+   "expectedDirection": "not_increase",
+   "tolerance": 0.05
+  }
+ ],
+ "baselineRate": 0.15,
+ "mde": 1.0,
+ "winThreshold": 0.95,
+ "sampleSize": {
+  "method": "two-proportion-z",
+  "alpha": 0.05,
+  "power": 0.8,
+  "baselineRate": 0.15,
+  "mde": 1.0,
+  "perArm": 118,
+  "total": 236
+ },
+ "minIdentitiesPerArm": 118,
+ "maxIdentitiesPerArm": 236,
+ "minDurationHours": 0,
+ "stoppingRules": {
+  "srmAlpha": 0.001,
+  "guardrailHarmThreshold": 0.95,
+  "earlyRollbackAllowed": true,
+  "noEarlyShip": true
+ },
+ "rolloutPercentage": 100,
+ "rationale": "Generic mock proposal: one treatment against control, first tracked event as the primary metric."
+}
